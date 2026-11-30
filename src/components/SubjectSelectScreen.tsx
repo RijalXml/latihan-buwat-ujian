@@ -128,8 +128,8 @@ export const SubjectSelectScreen: React.FC<SubjectSelectScreenProps> = ({
 
                   {/* Unboxed Metadata with dynamic counts */}
                   <p className="text-xs font-bold font-mono-num">
-                    {counts.mc} Pilihan Ganda · {counts.short} Isian Singkat · Total {counts.total}{' '}
-                    Soal
+                    {counts.mc} Pilihan Ganda · {counts.short} Isian · {counts.essay} Uraian ·
+                    Total {counts.total} Soal
                   </p>
 
                   {/* Topics / Kisi-kisi */}

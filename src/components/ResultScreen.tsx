@@ -178,7 +178,11 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-bold font-mono-num">
                     Soal #{idx + 1} ·{' '}
-                    {item.type === 'multiple-choice' ? 'Pilihan Ganda' : 'Isian Singkat'}
+                    {item.type === 'multiple-choice'
+                      ? 'Pilihan Ganda'
+                      : item.type === 'short-answer'
+                        ? 'Isian Singkat'
+                        : 'Uraian'}
                   </span>
                   <span
                     className="px-2.5 py-1 rounded-lg border-2 border-current text-xs font-bold inline-flex items-center gap-1.5"

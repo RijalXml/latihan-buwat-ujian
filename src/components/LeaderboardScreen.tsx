@@ -16,7 +16,7 @@ interface LeaderboardScreenProps {
 export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
   attempts,
   loading,
-  initialSubjectId = 'quran-hadits',
+  initialSubjectId = 'fiqih',
   hasUserName,
   onBack,
 }) => {

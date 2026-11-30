@@ -1,6 +1,6 @@
-export type SubjectId = 'quran-hadits' | 'bahasa-indonesia';
+export type SubjectId = 'fiqih' | 'ipa';
 
-export type QuestionType = 'multiple-choice' | 'short-answer';
+export type QuestionType = 'multiple-choice' | 'short-answer' | 'essay';
 
 export interface MCOption {
   id: string;
@@ -15,6 +15,7 @@ export interface MultipleChoiceQuestion {
   topic: string;
   prompt: string;
   arabicText?: string;
+  visualType?: 'lab-beaker' | 'lab-hazard' | 'oil-drop-glb' | 'oil-drop-glbb' | 'musschenbroek';
   options: MCOption[];
   explanation: string;
 }
@@ -31,13 +32,26 @@ export interface ShortAnswerQuestion {
   explanation: string;
 }
 
-export type Question = MultipleChoiceQuestion | ShortAnswerQuestion;
+export interface EssayQuestion {
+  id: string;
+  subjectId: SubjectId;
+  type: 'essay';
+  topic: string;
+  prompt: string;
+  hint?: string;
+  requiredKeywordGroups: string[][];
+  minGroupsToPass: number;
+  displayAnswer: string;
+  explanation: string;
+}
+
+export type Question = MultipleChoiceQuestion | ShortAnswerQuestion | EssayQuestion;
 
 export interface ShuffledMCQuestion extends MultipleChoiceQuestion {
   shuffledOptions: MCOption[];
 }
 
-export type ActiveQuestion = ShuffledMCQuestion | ShortAnswerQuestion;
+export type ActiveQuestion = ShuffledMCQuestion | ShortAnswerQuestion | EssayQuestion;
 
 export interface AnswerRecord {
   questionId: string;
@@ -69,7 +83,5 @@ export interface SubjectInfo {
   shortName: string;
   subtitle: string;
   topics: string[];
-  mcCount: number;
-  shortCount: number;
   accentColor: 'red' | 'blue';
 }

@@ -1,8 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight, CheckCircle2, Clock, XCircle } from 'lucide-react';
 import { SUBJECTS } from '../data/questions';
-import { ActiveQuestion, AnswerRecord, MCOption, SubjectId } from '../types/quiz';
 import {
+  ActiveQuestion,
+  AnswerRecord,
+  MCOption,
+  MultipleChoiceQuestion,
+  SubjectId,
+} from '../types/quiz';
+import {
+  checkEssayAnswer,
   checkShortAnswer,
   formatDuration,
   getOptionLetter,
@@ -15,6 +22,98 @@ interface QuizScreenProps {
   onComplete: (answers: AnswerRecord[], durationSeconds: number) => void;
   onExit: () => void;
 }
+
+const QuestionVisual: React.FC<{
+  visualType: NonNullable<MultipleChoiceQuestion['visualType']>;
+}> = ({ visualType }) => {
+  if (visualType === 'lab-beaker') {
+    return (
+      <div
+        className="p-4 rounded-xl border-2 border-[var(--border-ink)] flex items-center justify-center"
+        style={{ backgroundColor: 'var(--glass-subtle)' }}
+      >
+        <svg viewBox="0 0 180 120" className="w-40 h-28" aria-label="Ilustrasi gelas ukur berskala">
+          <rect x="68" y="14" width="44" height="84" rx="4" fill="none" stroke="currentColor" strokeWidth="3" />
+          <line x1="56" y1="98" x2="124" y2="98" stroke="currentColor" strokeWidth="4" />
+          <rect x="70" y="54" width="40" height="42" fill="var(--accent-navy)" opacity="0.45" />
+          <line x1="72" y1="28" x2="86" y2="28" stroke="currentColor" strokeWidth="2" />
+          <line x1="72" y1="42" x2="82" y2="42" stroke="currentColor" strokeWidth="2" />
+          <line x1="72" y1="56" x2="86" y2="56" stroke="currentColor" strokeWidth="2" />
+          <line x1="72" y1="70" x2="82" y2="70" stroke="currentColor" strokeWidth="2" />
+          <line x1="72" y1="84" x2="86" y2="84" stroke="currentColor" strokeWidth="2" />
+        </svg>
+      </div>
+    );
+  }
+
+  if (visualType === 'lab-hazard') {
+    return (
+      <div
+        className="p-4 rounded-xl border-2 border-[var(--border-ink)] flex items-center justify-center"
+        style={{ backgroundColor: 'var(--glass-subtle)' }}
+      >
+        <svg viewBox="0 0 120 120" className="w-28 h-28" aria-label="Simbol bahaya nyala api">
+          <polygon
+            points="60,10 110,60 60,110 10,60"
+            fill="var(--accent-brass)"
+            stroke="currentColor"
+            strokeWidth="3.5"
+          />
+          <path
+            d="M60 32 C68 45, 76 52, 72 68 C70 76, 65 82, 60 82 C52 82, 46 75, 48 64 C50 55, 56 48, 60 32 Z"
+            fill="var(--accent-crimson)"
+            stroke="#181411"
+            strokeWidth="2"
+          />
+        </svg>
+      </div>
+    );
+  }
+
+  if (visualType === 'oil-drop-glbb') {
+    return (
+      <div
+        className="p-4 rounded-xl border-2 border-[var(--border-ink)] space-y-2"
+        style={{ backgroundColor: 'var(--glass-subtle)' }}
+      >
+        <p className="text-[11px] font-mono-num text-center opacity-80">
+          Arah Gerak Mobil →
+        </p>
+        <svg viewBox="0 0 320 44" className="w-full h-11" aria-label="Pola tetesan oli makin renggang ke kanan">
+          <line x1="12" y1="22" x2="308" y2="22" stroke="currentColor" strokeWidth="1.5" strokeDasharray="4 4" opacity="0.45" />
+          <circle cx="24" cy="22" r="5" fill="var(--accent-brass)" stroke="currentColor" strokeWidth="2" />
+          <circle cx="42" cy="22" r="5" fill="var(--accent-brass)" stroke="currentColor" strokeWidth="2" />
+          <circle cx="70" cy="22" r="5" fill="var(--accent-brass)" stroke="currentColor" strokeWidth="2" />
+          <circle cx="114" cy="22" r="5" fill="var(--accent-brass)" stroke="currentColor" strokeWidth="2" />
+          <circle cx="182" cy="22" r="5" fill="var(--accent-brass)" stroke="currentColor" strokeWidth="2" />
+          <circle cx="282" cy="22" r="5" fill="var(--accent-brass)" stroke="currentColor" strokeWidth="2" />
+        </svg>
+      </div>
+    );
+  }
+
+  if (visualType === 'musschenbroek') {
+    return (
+      <div
+        className="p-4 rounded-xl border-2 border-[var(--border-ink)] flex items-center justify-center"
+        style={{ backgroundColor: 'var(--glass-subtle)' }}
+      >
+        <svg viewBox="0 0 240 100" className="w-56 h-24" aria-label="Skema alat Musschenbroek dengan tiga batang logam">
+          <rect x="20" y="78" width="200" height="8" fill="currentColor" opacity="0.6" />
+          <rect x="30" y="20" width="12" height="58" fill="currentColor" opacity="0.8" />
+          <line x1="42" y1="30" x2="170" y2="30" stroke="var(--accent-brass)" strokeWidth="4" />
+          <line x1="42" y1="45" x2="170" y2="45" stroke="var(--accent-crimson)" strokeWidth="4" />
+          <line x1="42" y1="60" x2="170" y2="60" stroke="var(--accent-navy)" strokeWidth="4" />
+          <line x1="170" y1="30" x2="195" y2="14" stroke="currentColor" strokeWidth="2.5" />
+          <line x1="170" y1="45" x2="205" y2="32" stroke="currentColor" strokeWidth="2.5" />
+          <line x1="170" y1="60" x2="188" y2="52" stroke="currentColor" strokeWidth="2.5" />
+        </svg>
+      </div>
+    );
+  }
+
+  return null;
+};
 
 export const QuizScreen: React.FC<QuizScreenProps> = ({
   subjectId,
@@ -30,12 +129,13 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
   const [confirmExit, setConfirmExit] = useState(false);
 
   const [selectedOption, setSelectedOption] = useState<MCOption | null>(null);
-  const [shortInput, setShortInput] = useState('');
-  const [shortError, setShortError] = useState('');
+  const [textInput, setTextInput] = useState('');
+  const [inputError, setInputError] = useState('');
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [currentIsCorrect, setCurrentIsCorrect] = useState(false);
 
   const shortInputRef = useRef<HTMLInputElement>(null);
+  const essayInputRef = useRef<HTMLTextAreaElement>(null);
 
   const currentQuestion = questions[currentIndex];
   const totalQuestions = questions.length;
@@ -51,8 +151,12 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
   }, []);
 
   useEffect(() => {
-    if (!isSubmitted && currentQuestion?.type === 'short-answer') {
-      shortInputRef.current?.focus();
+    if (!isSubmitted) {
+      if (currentQuestion?.type === 'short-answer') {
+        shortInputRef.current?.focus();
+      } else if (currentQuestion?.type === 'essay') {
+        essayInputRef.current?.focus();
+      }
     }
   }, [currentIndex, currentQuestion?.type, isSubmitted]);
 
@@ -82,25 +186,29 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setAnswers((prev) => [...prev, record]);
   };
 
-  const handleSubmitShortAnswer = (e: React.FormEvent) => {
+  const handleSubmitTextAnswer = (e: React.FormEvent) => {
     e.preventDefault();
-    if (isSubmitted || currentQuestion.type !== 'short-answer') return;
+    if (isSubmitted || currentQuestion.type === 'multiple-choice') return;
 
-    const trimmed = shortInput.trim();
+    const trimmed = textInput.trim();
     if (!trimmed) {
-      setShortError('Ketik jawaban singkatmu terlebih dahulu sebelum memeriksa.');
+      setInputError('Ketik jawabanmu terlebih dahulu sebelum memeriksa.');
       return;
     }
 
-    setShortError('');
-    const isCorrect = checkShortAnswer(trimmed, currentQuestion.acceptedAnswers);
+    setInputError('');
+    const isCorrect =
+      currentQuestion.type === 'short-answer'
+        ? checkShortAnswer(trimmed, currentQuestion.acceptedAnswers)
+        : checkEssayAnswer(trimmed, currentQuestion);
+
     setCurrentIsCorrect(isCorrect);
     setIsSubmitted(true);
 
     const record: AnswerRecord = {
       questionId: currentQuestion.id,
       questionText: currentQuestion.prompt,
-      type: 'short-answer',
+      type: currentQuestion.type,
       userAnswer: trimmed,
       correctAnswer: currentQuestion.displayAnswer,
       isCorrect,
@@ -118,14 +226,21 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
 
     setCurrentIndex((prev) => prev + 1);
     setSelectedOption(null);
-    setShortInput('');
-    setShortError('');
+    setTextInput('');
+    setInputError('');
     setIsSubmitted(false);
     setCurrentIsCorrect(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   if (!currentQuestion) return null;
+
+  const typeLabel =
+    currentQuestion.type === 'multiple-choice'
+      ? 'Pilihan Ganda'
+      : currentQuestion.type === 'short-answer'
+        ? 'Isian Singkat'
+        : 'Uraian';
 
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
@@ -185,7 +300,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
           </div>
         </div>
 
-        {/* Glass-Brutalist Progress Bar */}
+        {/* Progress Bar */}
         <div
           className="w-full h-3.5 rounded-lg border-2 border-[var(--border-ink)] overflow-hidden"
           style={{ backgroundColor: 'var(--glass-subtle)' }}
@@ -208,11 +323,9 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       </div>
 
       {/* Question Card */}
-      <article className="nb-card-elevated p-5 sm:p-8 space-y-6">
+      <article className="nb-card-elevated p-5 sm:p-8 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
-          <span style={{ color: 'var(--accent-brass)' }}>
-            {currentQuestion.type === 'multiple-choice' ? 'Pilihan Ganda' : 'Isian Singkat'}
-          </span>
+          <span style={{ color: 'var(--accent-brass)' }}>{typeLabel}</span>
           <span style={{ color: 'var(--ink-muted)' }}>Materi: {currentQuestion.topic}</span>
         </div>
 
@@ -220,15 +333,8 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
           {currentQuestion.prompt}
         </h2>
 
-        {currentQuestion.type === 'multiple-choice' && currentQuestion.arabicText && (
-          <div
-            dir="rtl"
-            lang="ar"
-            className="p-4 rounded-xl border-2 border-[var(--border-ink)] text-right text-xl sm:text-2xl leading-loose font-serif"
-            style={{ backgroundColor: 'var(--glass-subtle)' }}
-          >
-            {currentQuestion.arabicText}
-          </div>
+        {currentQuestion.type === 'multiple-choice' && currentQuestion.visualType && (
+          <QuestionVisual visualType={currentQuestion.visualType} />
         )}
 
         {/* Multiple Choice Options */}
@@ -256,7 +362,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                   type="button"
                   disabled={isSubmitted}
                   onClick={() => handleSelectMCOption(option, idx)}
-                  className="nb-btn w-full text-left p-4 flex items-start gap-3.5 text-sm sm:text-base"
+                  className="nb-btn w-full text-left p-3.5 sm:p-4 flex items-start gap-3.5 text-sm sm:text-base"
                   style={{ backgroundColor: bg, color: fg }}
                 >
                   <span
@@ -266,7 +372,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                         ? 'var(--ok-ink)'
                         : showAsWrong
                           ? 'var(--err-ink)'
-                          : 'var(--glass-elevated)',
+                          : 'var(--bg-canvas)',
                       color: showAsCorrect
                         ? 'var(--ok-bg)'
                         : showAsWrong
@@ -289,47 +395,78 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
           </div>
         )}
 
-        {/* Short Answer Form */}
-        {currentQuestion.type === 'short-answer' && (
-          <form onSubmit={handleSubmitShortAnswer} className="space-y-3" noValidate>
+        {/* Short Answer & Essay Form */}
+        {currentQuestion.type !== 'multiple-choice' && (
+          <form onSubmit={handleSubmitTextAnswer} className="space-y-3" noValidate>
             {currentQuestion.hint && (
               <p className="text-xs italic" style={{ color: 'var(--ink-muted)' }}>
                 Petunjuk: {currentQuestion.hint}
               </p>
             )}
-            <div className="flex flex-col sm:flex-row gap-3">
-              <input
-                ref={shortInputRef}
-                type="text"
-                disabled={isSubmitted}
-                value={shortInput}
-                onChange={(e) => {
-                  setShortInput(e.target.value);
-                  if (shortError) setShortError('');
-                }}
-                placeholder="Ketik jawaban singkatmu di sini..."
-                className="nb-input flex-1 px-4 py-3 text-base font-semibold"
-              />
-              {!isSubmitted && (
-                <button
-                  type="submit"
-                  className="nb-btn px-5 py-3 font-bold text-sm whitespace-nowrap shrink-0"
-                  style={{
-                    backgroundColor: 'var(--accent-navy)',
-                    color: 'var(--accent-navy-ink)',
+
+            {currentQuestion.type === 'short-answer' ? (
+              <div className="flex flex-col sm:flex-row gap-3">
+                <input
+                  ref={shortInputRef}
+                  type="text"
+                  disabled={isSubmitted}
+                  value={textInput}
+                  onChange={(e) => {
+                    setTextInput(e.target.value);
+                    if (inputError) setInputError('');
                   }}
-                >
-                  Periksa Jawaban
-                </button>
-              )}
-            </div>
-            {shortError && (
+                  placeholder="Ketik jawaban singkatmu di sini..."
+                  className="nb-input flex-1 px-4 py-3 text-base font-semibold"
+                />
+                {!isSubmitted && (
+                  <button
+                    type="submit"
+                    className="nb-btn px-5 py-3 font-bold text-sm whitespace-nowrap shrink-0"
+                    style={{
+                      backgroundColor: 'var(--accent-navy)',
+                      color: 'var(--accent-navy-ink)',
+                    }}
+                  >
+                    Periksa Jawaban
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <textarea
+                  ref={essayInputRef}
+                  rows={4}
+                  disabled={isSubmitted}
+                  value={textInput}
+                  onChange={(e) => {
+                    setTextInput(e.target.value);
+                    if (inputError) setInputError('');
+                  }}
+                  placeholder="Tuliskan jawaban uraian secara lengkap beserta langkah atau poin utamanya..."
+                  className="nb-input w-full px-4 py-3 text-sm sm:text-base font-medium resize-y"
+                />
+                {!isSubmitted && (
+                  <button
+                    type="submit"
+                    className="nb-btn px-5 py-3 font-bold text-sm whitespace-nowrap"
+                    style={{
+                      backgroundColor: 'var(--accent-navy)',
+                      color: 'var(--accent-navy-ink)',
+                    }}
+                  >
+                    Periksa Uraian
+                  </button>
+                )}
+              </div>
+            )}
+
+            {inputError && (
               <p
                 role="alert"
                 className="text-xs font-bold px-3.5 py-2 rounded-xl border-2 border-current inline-block"
                 style={{ backgroundColor: 'var(--err-bg)', color: 'var(--err-ink)' }}
               >
-                {shortError}
+                {inputError}
               </p>
             )}
           </form>
@@ -359,9 +496,9 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
               )}
             </div>
 
-            {currentQuestion.type === 'short-answer' && !currentIsCorrect && (
-              <p className="text-xs sm:text-sm font-bold">
-                Jawaban yang benar: {currentQuestion.displayAnswer}
+            {currentQuestion.type !== 'multiple-choice' && (
+              <p className="text-xs sm:text-sm font-bold leading-relaxed">
+                Kunci / Poin Jawaban: {currentQuestion.displayAnswer}
               </p>
             )}
 

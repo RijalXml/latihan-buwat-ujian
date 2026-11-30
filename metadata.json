@@ -1,6 +1,6 @@
 {
   "name": "Latihan ASAS Kelas 7",
-  "description": "Website kuis latihan ujian ASAS Kelas 7 SMP/MTs untuk Al-Qur'an Hadits dan Bahasa Indonesia dengan leaderboard real-time.",
+  "description": "Website kuis latihan ujian ASAS Kelas 7 SMP/MTs untuk Fiqih dan IPA sesuai kisi-kisi dengan pemutar musik dan leaderboard real-time.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

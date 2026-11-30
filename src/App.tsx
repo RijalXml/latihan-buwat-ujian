@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { AdminDashboard } from './components/AdminDashboard';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { LeaderboardScreen } from './components/LeaderboardScreen';
-import { PortfolioScreen } from './components/PortfolioScreen';
+import { MusicPlayer } from './components/MusicPlayer';
 import { QuizScreen } from './components/QuizScreen';
 import { ResultScreen } from './components/ResultScreen';
 import { SubjectSelectScreen } from './components/SubjectSelectScreen';
@@ -67,7 +67,7 @@ export function AppContent() {
   const [attemptsLoading, setAttemptsLoading] = useState<boolean>(true);
   const [firestoreError, setFirestoreError] = useState<string>('');
 
-  const [activeSubjectId, setActiveSubjectId] = useState<SubjectId>('quran-hadits');
+  const [activeSubjectId, setActiveSubjectId] = useState<SubjectId>('fiqih');
   const [sessionQuestions, setSessionQuestions] = useState<ActiveQuestion[]>([]);
   const [sessionAnswers, setSessionAnswers] = useState<AnswerRecord[]>([]);
   const [sessionDuration, setSessionDuration] = useState<number>(0);
@@ -75,6 +75,15 @@ export function AppContent() {
     'idle' | 'saving' | 'saved' | 'error' | 'skipped-admin'
   >('idle');
   const [saveError, setSaveError] = useState<string>('');
+
+  const [isMusicOpen, setIsMusicOpen] = useState<boolean>(false);
+  const [isMusicPlaying, setIsMusicPlaying] = useState<boolean>(false);
+  const [currentTrackTitle, setCurrentTrackTitle] = useState<string | undefined>(undefined);
+
+  const handleMusicPlayingChange = useCallback((playing: boolean, trackTitle?: string) => {
+    setIsMusicPlaying(playing);
+    setCurrentTrackTitle(trackTitle);
+  }, []);
 
   useEffect(() => {
     setAttemptsLoading(true);
@@ -176,7 +185,9 @@ export function AppContent() {
         userName={userName}
         isAdmin={adminMode}
         theme={theme}
+        isMusicPlaying={isMusicPlaying}
         onToggleTheme={toggleTheme}
+        onOpenMusic={() => setIsMusicOpen(true)}
         onNavigate={(nextView) => {
           setView(nextView);
           window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -258,42 +269,38 @@ export function AppContent() {
             onTryQuiz={() => setView('subjects')}
           />
         )}
-
-        {view === 'portfolio' && (
-          <PortfolioScreen
-            onBackToQuiz={() => {
-              setView(userName ? (adminMode ? 'admin' : 'subjects') : 'welcome');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-          />
-        )}
       </main>
 
+      <MusicPlayer
+        isOpen={isMusicOpen}
+        onClose={() => setIsMusicOpen(false)}
+        onPlayingChange={handleMusicPlayingChange}
+      />
+
       <footer
-        className="mt-12 border-t-[2.5px] py-5 px-4 sm:px-6 backdrop-blur-xl"
+        className="mt-12 border-t-[2.5px] py-5 px-4 sm:px-6"
         style={{
           borderColor: 'var(--border-ink)',
-          backgroundColor: 'var(--glass-elevated)',
+          backgroundColor: 'var(--glass-header)',
         }}
       >
         <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
           <span className="font-bold font-academy text-sm">Latihan ASAS Kelas 7</span>
-          <div className="flex flex-wrap items-center gap-3" style={{ color: 'var(--ink-muted)' }}>
-            <span>Al-Qur&apos;an Hadits · Bahasa Indonesia · Peringkat Real-Time</span>
-            <span aria-hidden="true">·</span>
-            <button
-              type="button"
-              onClick={() => {
-                if (view !== 'quiz') {
-                  setView('portfolio');
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }
-              }}
-              className="font-bold underline underline-offset-4 hover:opacity-80 cursor-pointer"
-              style={{ color: 'var(--ink)' }}
-            >
-              Portofolio Rijal
-            </button>
+          <div className="flex flex-wrap items-center justify-center gap-3" style={{ color: 'var(--ink-muted)' }}>
+            <span>Fiqih · IPA · Peringkat Real-Time</span>
+            {currentTrackTitle && (
+              <>
+                <span aria-hidden="true">·</span>
+                <button
+                  type="button"
+                  onClick={() => setIsMusicOpen(true)}
+                  className="font-bold underline underline-offset-4 hover:opacity-80 cursor-pointer truncate max-w-[220px]"
+                  style={{ color: 'var(--ink)' }}
+                >
+                  {isMusicPlaying ? `Memutar: ${currentTrackTitle}` : `Musik: ${currentTrackTitle}`}
+                </button>
+              </>
+            )}
           </div>
         </div>
       </footer>

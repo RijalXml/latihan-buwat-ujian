@@ -48,13 +48,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   const stats = useMemo(() => {
     const total = attempts.length;
-    const qhCount = attempts.filter((a) => a.subjectId === 'quran-hadits').length;
-    const biCount = attempts.filter((a) => a.subjectId === 'bahasa-indonesia').length;
+    const fiqihCount = attempts.filter((a) => a.subjectId === 'fiqih').length;
+    const ipaCount = attempts.filter((a) => a.subjectId === 'ipa').length;
     const avgScore =
       total > 0
         ? Math.round(attempts.reduce((acc, cur) => acc + cur.score, 0) / total)
         : 0;
-    return { total, qhCount, biCount, avgScore };
+    return { total, fiqihCount, ipaCount, avgScore };
   }, [attempts]);
 
   const handleConfirmReset = async () => {
@@ -151,19 +151,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </span>
             </div>
             <div className="nb-card p-3.5">
-              <span className="block text-[11px] font-bold uppercase opacity-75">
-                Al-Qur&apos;an Hadits
-              </span>
+              <span className="block text-[11px] font-bold uppercase opacity-75">Fiqih</span>
               <span className="font-academy font-mono-num text-2xl sm:text-3xl font-bold">
-                {stats.qhCount}
+                {stats.fiqihCount}
               </span>
             </div>
             <div className="nb-card p-3.5">
-              <span className="block text-[11px] font-bold uppercase opacity-75">
-                Bahasa Indonesia
-              </span>
+              <span className="block text-[11px] font-bold uppercase opacity-75">IPA</span>
               <span className="font-academy font-mono-num text-2xl sm:text-3xl font-bold">
-                {stats.biCount}
+                {stats.ipaCount}
               </span>
             </div>
           </div>
@@ -231,23 +227,23 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
-                disabled={stats.qhCount === 0 || isResetting}
-                onClick={() => setPendingReset('quran-hadits')}
+                disabled={stats.fiqihCount === 0 || isResetting}
+                onClick={() => setPendingReset('fiqih')}
                 className="nb-btn px-3 py-2 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap"
                 style={{ backgroundColor: 'var(--glass-subtle)', color: 'var(--ink)' }}
               >
                 <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Reset Al-Qur&apos;an Hadits</span>
+                <span>Reset Fiqih</span>
               </button>
               <button
                 type="button"
-                disabled={stats.biCount === 0 || isResetting}
-                onClick={() => setPendingReset('bahasa-indonesia')}
+                disabled={stats.ipaCount === 0 || isResetting}
+                onClick={() => setPendingReset('ipa')}
                 className="nb-btn px-3 py-2 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap"
                 style={{ backgroundColor: 'var(--glass-subtle)', color: 'var(--ink)' }}
               >
                 <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Reset Bahasa Indonesia</span>
+                <span>Reset IPA</span>
               </button>
               <button
                 type="button"
@@ -460,7 +456,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-bold font-mono-num">
                         Soal #{idx + 1} ·{' '}
-                        {ans.type === 'multiple-choice' ? 'Pilihan Ganda' : 'Isian Singkat'}
+                        {ans.type === 'multiple-choice'
+                          ? 'Pilihan Ganda'
+                          : ans.type === 'short-answer'
+                            ? 'Isian Singkat'
+                            : 'Uraian'}
                       </span>
                       <span
                         className="px-2 py-0.5 rounded-lg border-2 border-current text-[11px] font-bold inline-flex items-center gap-1"

@@ -1,14 +1,7 @@
 import React from 'react';
-import { LogOut, Moon, Sun } from 'lucide-react';
+import { LogOut, Moon, Music, Sun } from 'lucide-react';
 
-export type AppView =
-  | 'welcome'
-  | 'subjects'
-  | 'quiz'
-  | 'result'
-  | 'leaderboard'
-  | 'admin'
-  | 'portfolio';
+export type AppView = 'welcome' | 'subjects' | 'quiz' | 'result' | 'leaderboard' | 'admin';
 export type ThemeMode = 'dark' | 'light';
 
 interface TopBarProps {
@@ -16,7 +9,9 @@ interface TopBarProps {
   userName: string;
   isAdmin: boolean;
   theme: ThemeMode;
+  isMusicPlaying: boolean;
   onToggleTheme: () => void;
+  onOpenMusic: () => void;
   onNavigate: (view: AppView) => void;
   onSwitchUser: () => void;
 }
@@ -26,22 +21,17 @@ export const TopBar: React.FC<TopBarProps> = ({
   userName,
   isAdmin,
   theme,
+  isMusicPlaying,
   onToggleTheme,
+  onOpenMusic,
   onNavigate,
   onSwitchUser,
 }) => {
   const isQuizActive = currentView === 'quiz';
 
   return (
-    <header
-      className="sticky top-0 z-40 border-b-[2.5px] backdrop-blur-xl"
-      style={{
-        backgroundColor: 'var(--glass-elevated)',
-        borderColor: 'var(--border-ink)',
-        boxShadow: 'inset 0 1px 0 var(--glass-specular)',
-      }}
-    >
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-3 sm:gap-8">
+    <header className="glass-header sticky top-0 z-40">
+      <div className="max-w-5xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-6">
         {/* Zone 1: Brand Title */}
         <button
           type="button"
@@ -58,7 +48,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         {/* Zone 2: Clean Single-Line Nav Links */}
         <nav
           aria-label="Navigasi utama"
-          className="flex items-center gap-3 sm:gap-5 text-xs sm:text-sm font-semibold overflow-x-auto"
+          className="flex items-center gap-3 sm:gap-5 text-xs sm:text-sm font-semibold"
         >
           {userName && !isQuizActive && (
             <button
@@ -86,19 +76,6 @@ export const TopBar: React.FC<TopBarProps> = ({
               Peringkat
             </button>
           )}
-          {!isQuizActive && (
-            <button
-              type="button"
-              onClick={() => onNavigate('portfolio')}
-              className={`whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors cursor-pointer ${
-                currentView === 'portfolio'
-                  ? 'border-[var(--accent-brass)] text-[var(--accent-brass)]'
-                  : 'border-transparent hover:border-current'
-              }`}
-            >
-              Portofolio
-            </button>
-          )}
           {isAdmin && !isQuizActive && (
             <button
               type="button"
@@ -114,8 +91,23 @@ export const TopBar: React.FC<TopBarProps> = ({
           )}
         </nav>
 
-        {/* Zone 3: Theme Toggle + User Action */}
-        <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+        {/* Zone 3: Music + Theme Toggle + User Action */}
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={onOpenMusic}
+            aria-label="Buka pemutar musik"
+            title="Cari & Putar Musik"
+            className="nb-btn px-2.5 sm:px-3 py-2 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+            style={{
+              backgroundColor: isMusicPlaying ? 'var(--accent-navy)' : 'var(--glass-subtle)',
+              color: isMusicPlaying ? 'var(--accent-navy-ink)' : 'var(--ink)',
+            }}
+          >
+            <Music className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span className="hidden sm:inline">{isMusicPlaying ? 'Musik On' : 'Musik'}</span>
+          </button>
+
           <button
             type="button"
             onClick={onToggleTheme}
@@ -123,19 +115,19 @@ export const TopBar: React.FC<TopBarProps> = ({
             title={theme === 'dark' ? 'Mode Terang' : 'Mode Gelap'}
             className="nb-btn px-2.5 sm:px-3 py-2 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
             style={{
-              backgroundColor: 'var(--glass-surface)',
+              backgroundColor: 'var(--glass-subtle)',
               color: 'var(--ink)',
             }}
           >
             {theme === 'dark' ? (
               <>
                 <Sun className="w-4 h-4 shrink-0" style={{ color: 'var(--accent-brass)' }} aria-hidden="true" />
-                <span className="hidden sm:inline">Light</span>
+                <span className="hidden md:inline">Light</span>
               </>
             ) : (
               <>
                 <Moon className="w-4 h-4 shrink-0" style={{ color: 'var(--accent-navy)' }} aria-hidden="true" />
-                <span className="hidden sm:inline">Dark</span>
+                <span className="hidden md:inline">Dark</span>
               </>
             )}
           </button>
@@ -146,13 +138,13 @@ export const TopBar: React.FC<TopBarProps> = ({
               onClick={onSwitchUser}
               disabled={isQuizActive}
               title={isQuizActive ? 'Selesaikan atau keluar dari kuis terlebih dahulu' : 'Ganti nama peserta'}
-              className="nb-btn px-3 py-2 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              className="nb-btn px-2.5 sm:px-3 py-2 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
               style={{
                 backgroundColor: isAdmin ? 'var(--accent-crimson)' : 'var(--accent-brass)',
                 color: isAdmin ? 'var(--accent-crimson-ink)' : 'var(--accent-brass-ink)',
               }}
             >
-              <span className="max-w-[76px] sm:max-w-[130px] truncate">
+              <span className="max-w-[68px] sm:max-w-[120px] truncate">
                 {isAdmin ? 'RIJAL' : userName}
               </span>
               <LogOut className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -161,7 +153,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             <button
               type="button"
               onClick={() => onNavigate('welcome')}
-              className="nb-btn px-3 sm:px-4 py-2 text-xs font-bold whitespace-nowrap shrink-0"
+              className="nb-btn px-3 py-2 text-xs font-bold whitespace-nowrap shrink-0"
               style={{
                 backgroundColor: 'var(--accent-navy)',
                 color: 'var(--accent-navy-ink)',

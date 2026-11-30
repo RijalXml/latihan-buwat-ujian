@@ -56,9 +56,9 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
             </h1>
 
             <p className="text-sm sm:text-base leading-relaxed max-w-2xl" style={{ color: 'var(--ink-muted)' }}>
-              Platform latihan ujian interaktif untuk mata pelajaran Al-Qur&apos;an Hadits dan
-              Bahasa Indonesia. Dilengkapi pengacakan opsi otomatis, pembahasan langsung di setiap
-              soal, serta papan peringkat real-time.
+              Platform latihan ujian interaktif sesuai kisi-kisi ASAS untuk mata pelajaran Fiqih
+              (45 soal) dan IPA (40 soal). Dilengkapi pengacakan opsi otomatis, pembahasan langsung
+              di setiap soal, pemutar musik belajar, serta papan peringkat real-time.
             </p>
 
             {/* Name Entry Form */}
@@ -119,14 +119,14 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
               <p className="text-xs font-semibold" style={{ color: 'var(--accent-brass)' }}>
                 01 · Struktur Latihan
               </p>
-              <h2 className="font-academy text-2xl font-bold">Pilihan Ganda &amp; Isian</h2>
+              <h2 className="font-academy text-2xl font-bold">PG, Isian &amp; Uraian</h2>
               <p className="text-xs sm:text-sm leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
-                Jumlah soal menyesuaikan kisi-kisi materi per mata pelajaran. Opsi jawaban Pilihan
-                Ganda diacak di setiap sesi agar latihan lebih objektif.
+                Jumlah dan indikator soal disesuaikan penuh dengan kisi-kisi resmi ASAS Kelas 7.
+                Opsi jawaban Pilihan Ganda diacak di setiap sesi agar posisi kunci bervariasi.
               </p>
             </div>
             <p className="text-xs font-semibold pt-4 border-t border-current/20">
-              Al-Qur&apos;an Hadits · Bahasa Indonesia
+              Fiqih (45 Soal) · IPA (40 Soal)
             </p>
           </article>
         </ScrollReveal>

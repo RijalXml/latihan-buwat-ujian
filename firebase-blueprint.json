@@ -13,8 +13,8 @@
         },
         "subjectId": {
           "type": "string",
-          "enum": ["quran-hadits", "bahasa-indonesia"],
-          "description": "Kode mata pelajaran."
+          "enum": ["fiqih", "ipa"],
+          "description": "Kode mata pelajaran (fiqih atau ipa)."
         },
         "subjectName": {
           "type": "string",

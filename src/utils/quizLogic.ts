@@ -1,9 +1,15 @@
 import { QUESTIONS } from '../data/questions';
-import { ActiveQuestion, Question, ShuffledMCQuestion, SubjectId } from '../types/quiz';
+import {
+  ActiveQuestion,
+  EssayQuestion,
+  Question,
+  ShuffledMCQuestion,
+  SubjectId,
+} from '../types/quiz';
 
 /**
- * Fisher-Yates (Knuth) unbiased in-place shuffle on a cloned array.
- * Guarantees random distribution across all positions on every quiz run.
+ * Fisher-Yates (Knuth) unbiased shuffle on a cloned array.
+ * Guarantees random distribution across A/B/C/D on every quiz run.
  */
 export function shuffleArray<T>(items: readonly T[]): T[] {
   const arr = [...items];
@@ -17,28 +23,22 @@ export function shuffleArray<T>(items: readonly T[]): T[] {
 /**
  * Builds a complete quiz session for the chosen subject:
  * - Multiple-choice questions have their options freshly shuffled every time.
- * - Short-answer questions follow after multiple-choice questions.
+ * - Followed by short-answer questions, then essay (uraian) questions.
  */
 export function buildQuizSession(subjectId: SubjectId): ActiveQuestion[] {
   const subjectQuestions = QUESTIONS.filter((q) => q.subjectId === subjectId);
   const mcQuestions = subjectQuestions.filter((q) => q.type === 'multiple-choice');
   const shortQuestions = subjectQuestions.filter((q) => q.type === 'short-answer');
+  const essayQuestions = subjectQuestions.filter((q) => q.type === 'essay');
 
   const shuffledMC: ShuffledMCQuestion[] = mcQuestions.map((q) => ({
     ...q,
     shuffledOptions: shuffleArray(q.options),
   }));
 
-  return [...shuffledMC, ...shortQuestions];
+  return [...shuffledMC, ...shortQuestions, ...essayQuestions];
 }
 
-/**
- * Normalizes short-answer text:
- * - lowercase
- * - trim whitespace
- * - strip hyphens, dashes, apostrophes, backticks, quotes, dots, commas
- * - collapse multiple spaces into a single space
- */
 export function normalizeAnswer(raw: string): string {
   return raw
     .toLowerCase()
@@ -58,6 +58,26 @@ export function checkShortAnswer(userInput: string, acceptedAnswers: string[]): 
     const compactAccepted = normalizedAccepted.replace(/\s+/g, '');
     return normalizedUser === normalizedAccepted || compactUser === compactAccepted;
   });
+}
+
+/**
+ * Checks essay (uraian) answers using flexible keyword groups.
+ * Each group represents one required concept (matched if any synonym appears).
+ */
+export function checkEssayAnswer(
+  userInput: string,
+  question: Pick<EssayQuestion, 'requiredKeywordGroups' | 'minGroupsToPass'>
+): boolean {
+  const normalized = normalizeAnswer(userInput);
+  if (!normalized) return false;
+
+  let matchedGroups = 0;
+  for (const group of question.requiredKeywordGroups) {
+    const hasMatch = group.some((kw) => normalized.includes(normalizeAnswer(kw)));
+    if (hasMatch) matchedGroups++;
+  }
+
+  return matchedGroups >= question.minGroupsToPass;
 }
 
 export function isAdminName(name: string): boolean {
@@ -94,9 +114,15 @@ export function getOptionLetter(index: number): string {
   return ['A', 'B', 'C', 'D'][index] ?? String(index + 1);
 }
 
-export function countQuestionsBySubject(subjectId: SubjectId): { total: number; mc: number; short: number } {
+export function countQuestionsBySubject(subjectId: SubjectId): {
+  total: number;
+  mc: number;
+  short: number;
+  essay: number;
+} {
   const list: Question[] = QUESTIONS.filter((q) => q.subjectId === subjectId);
   const mc = list.filter((q) => q.type === 'multiple-choice').length;
   const short = list.filter((q) => q.type === 'short-answer').length;
-  return { total: list.length, mc, short };
+  const essay = list.filter((q) => q.type === 'essay').length;
+  return { total: list.length, mc, short, essay };
 }

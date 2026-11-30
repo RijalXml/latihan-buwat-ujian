@@ -15,7 +15,7 @@ import { db, handleFirestoreError, OperationType } from '../firebase';
 import { AnswerRecord, QuizAttempt, SubjectId } from '../types/quiz';
 
 const COLLECTION_NAME = 'attempts';
-const VALID_SUBJECT_IDS: SubjectId[] = ['quran-hadits', 'bahasa-indonesia'];
+const VALID_SUBJECT_IDS: SubjectId[] = ['fiqih', 'ipa'];
 
 function generateSafeAttemptId(): string {
   const rand = Math.random().toString(36).slice(2, 10);

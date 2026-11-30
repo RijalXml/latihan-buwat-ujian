@@ -5,12 +5,12 @@
 2. **Server Timestamp Integrity**: `createdAt` must strictly equal `request.time` on creation (`serverTimestamp()`). Client-forged timestamps are rejected.
 3. **Domain Bounds**:
    - `studentName`: non-empty string, 1..40 chars, and not equal to `"RIJAL"` (case-insensitive check on client, length/type enforced on rules).
-   - `subjectId`: strictly `'quran-hadits'` or `'bahasa-indonesia'`.
+   - `subjectId`: strictly `'fiqih'` or `'ipa'`.
    - `score` and `percentage`: number in `[0, 100]`.
-   - `correctCount`: integer in `[0, 30]`, and `correctCount <= totalQuestions`.
-   - `totalQuestions`: integer in `[1, 30]`.
+   - `correctCount`: integer in `[0, 100]`, and `correctCount <= totalQuestions`.
+   - `totalQuestions`: integer in `[1, 100]`.
    - `durationSeconds`: integer in `[0, 14400]`.
-   - `answers`: list with size `1..30`, first element validated as a map.
+   - `answers`: list with size `1..100`, first element validated as a map.
 4. **Immutability**: Once submitted, quiz attempts cannot be modified (`allow update: if false;`).
 5. **Path Hardening**: All single-document operations (`get`, `create`, `delete`) validate `isValidId(attemptId)` (`^[a-zA-Z0-9_\-]+$`, max 128 chars).
 
@@ -18,12 +18,12 @@
 1. **Shadow/Ghost Field Injection**: `{ ...validAttempt, isAdmin: true }` -> Rejected by `hasOnly(...)`.
 2. **Missing Required Field**: `{ studentName: "Budi", score: 80 }` -> Rejected by `hasAll(...)`.
 3. **Oversized `studentName` (DoW)**: `{ ...validAttempt, studentName: "A".repeat(500) }` -> Rejected by `.size() <= 40`.
-4. **Invalid `subjectId`**: `{ ...validAttempt, subjectId: "matematika" }` -> Rejected by `in ['quran-hadits', 'bahasa-indonesia']`.
+4. **Invalid `subjectId`**: `{ ...validAttempt, subjectId: "matematika" }` -> Rejected by `in ['fiqih', 'ipa']`.
 5. **Forged Score > 100**: `{ ...validAttempt, score: 999 }` -> Rejected by `score <= 100`.
 6. **Negative Score**: `{ ...validAttempt, score: -10 }` -> Rejected by `score >= 0`.
 7. **Inconsistent `correctCount > totalQuestions`**: `{ ...validAttempt, correctCount: 25, totalQuestions: 20 }` -> Rejected by `correctCount <= totalQuestions`.
 8. **Client-Forged Timestamp**: `{ ...validAttempt, createdAt: Timestamp.fromDate(new Date('2020-01-01')) }` -> Rejected by `createdAt == request.time`.
-9. **Unbounded `answers` Array (DoW)**: `{ ...validAttempt, answers: new Array(100).fill(...) }` -> Rejected by `answers.size() <= 30`.
+9. **Unbounded `answers` Array (DoW)**: `{ ...validAttempt, answers: new Array(150).fill(...) }` -> Rejected by `answers.size() <= 100`.
 10. **Invalid `answers` Element Type**: `{ ...validAttempt, answers: ["invalid"] }` -> Rejected by `answers[0] is map`.
 11. **ID Poisoning**: Creating `/attempts/` with doc ID `"bad id with spaces / 1500 chars"` -> Rejected by `isValidId(attemptId)`.
 12. **Attempt Mutation (Update Tampering)**: Calling `updateDoc` to raise `score` from `60` to `100` -> Rejected by `allow update: if false;`.
