@@ -1,0 +1,77 @@
+{
+  "entities": {
+    "QuizAttempt": {
+      "title": "QuizAttempt",
+      "description": "Rekaman hasil pengerjaan kuis Latihan ASAS Kelas 7 oleh peserta (maksimal 100 soal per sesi).",
+      "type": "object",
+      "properties": {
+        "studentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Nama singkat peserta kuis."
+        },
+        "subjectId": {
+          "type": "string",
+          "enum": ["quran-hadits", "bahasa-indonesia"],
+          "description": "Kode mata pelajaran."
+        },
+        "subjectName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Nama lengkap mata pelajaran."
+        },
+        "score": {
+          "type": "number",
+          "description": "Skor akhir pada rentang 0 hingga 100."
+        },
+        "correctCount": {
+          "type": "integer",
+          "description": "Jumlah soal yang dijawab benar (0-100)."
+        },
+        "totalQuestions": {
+          "type": "integer",
+          "description": "Jumlah total soal dalam sesi kuis (1-100)."
+        },
+        "percentage": {
+          "type": "number",
+          "description": "Persentase jawaban benar (0-100)."
+        },
+        "durationSeconds": {
+          "type": "integer",
+          "description": "Durasi pengerjaan kuis dalam detik."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp penyelesaian kuis dari server."
+        },
+        "answers": {
+          "type": "array",
+          "description": "Detail jawaban peserta untuk setiap soal (1-100 item)."
+        }
+      },
+      "required": [
+        "studentName",
+        "subjectId",
+        "subjectName",
+        "score",
+        "correctCount",
+        "totalQuestions",
+        "percentage",
+        "durationSeconds",
+        "createdAt",
+        "answers"
+      ]
+    }
+  },
+  "firestore": {
+    "/attempts/{attemptId}": {
+      "schema": {
+        "$ref": "#/entities/QuizAttempt"
+      },
+      "description": "Menyimpan seluruh hasil pengerjaan kuis untuk leaderboard per mapel dan detail review pada panel admin."
+    }
+  }
+}
