@@ -78,12 +78,17 @@ export function AppContent() {
 
   const [isMusicOpen, setIsMusicOpen] = useState<boolean>(false);
   const [isMusicPlaying, setIsMusicPlaying] = useState<boolean>(false);
+  const [hasMusicTrack, setHasMusicTrack] = useState<boolean>(false);
   const [currentTrackTitle, setCurrentTrackTitle] = useState<string | undefined>(undefined);
 
-  const handleMusicPlayingChange = useCallback((playing: boolean, trackTitle?: string) => {
-    setIsMusicPlaying(playing);
-    setCurrentTrackTitle(trackTitle);
-  }, []);
+  const handleMusicPlayingChange = useCallback(
+    (playing: boolean, trackTitle?: string, hasTrack?: boolean) => {
+      setIsMusicPlaying(playing);
+      setCurrentTrackTitle(trackTitle);
+      setHasMusicTrack(Boolean(hasTrack));
+    },
+    []
+  );
 
   useEffect(() => {
     setAttemptsLoading(true);
@@ -273,12 +278,15 @@ export function AppContent() {
 
       <MusicPlayer
         isOpen={isMusicOpen}
+        onOpen={() => setIsMusicOpen(true)}
         onClose={() => setIsMusicOpen(false)}
         onPlayingChange={handleMusicPlayingChange}
       />
 
       <footer
-        className="mt-12 border-t-[2.5px] py-5 px-4 sm:px-6"
+        className={`mt-12 border-t-[2.5px] pt-5 px-4 sm:px-6 ${
+          hasMusicTrack && !isMusicOpen ? 'pb-24 sm:pb-24' : 'pb-5'
+        }`}
         style={{
           borderColor: 'var(--border-ink)',
           backgroundColor: 'var(--glass-header)',
