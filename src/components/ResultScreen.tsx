@@ -1,7 +1,14 @@
 import React from 'react';
-import { ArrowLeft, CheckCircle2, RotateCcw, Trophy, XCircle } from 'lucide-react';
+import {
+  ArrowLeft,
+  Calendar,
+  CheckCircle2,
+  RotateCcw,
+  Trophy,
+  XCircle,
+} from 'lucide-react';
 import { SUBJECTS } from '../data/subjects';
-import { AnswerRecord, SubjectId } from '../types/quiz';
+import { AnswerRecord, Difficulty, QuizMode, SubjectId } from '../types/quiz';
 import { formatDuration } from '../utils/quizLogic';
 import { ScrollReveal } from './ScrollReveal';
 
@@ -9,12 +16,15 @@ interface ResultScreenProps {
   studentName: string;
   isAdmin: boolean;
   subjectId: SubjectId;
+  mode: QuizMode;
   answers: AnswerRecord[];
   durationSeconds: number;
+  timeExpired?: boolean;
   saveStatus: 'idle' | 'saving' | 'saved' | 'error' | 'skipped-admin';
   saveError?: string;
   onRetry: () => void;
   onOpenSubject: () => void;
+  onOpenTomorrow: () => void;
   onChooseSubject: () => void;
   onOpenLeaderboard: () => void;
 }
@@ -23,12 +33,15 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
   studentName,
   isAdmin,
   subjectId,
+  mode,
   answers,
   durationSeconds,
+  timeExpired,
   saveStatus,
   saveError,
   onRetry,
   onOpenSubject,
+  onOpenTomorrow,
   onChooseSubject,
   onOpenLeaderboard,
 }) => {
@@ -39,6 +52,24 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
   const percentage = total > 0 ? Math.round((correctCount / total) * 100) : 0;
   const finalScore = percentage;
 
+  const difficultyStats = (['mudah', 'sedang', 'sulit'] as Difficulty[]).map((level) => {
+    const subset = answers.filter((a) => (a.difficulty ?? 'sedang') === level);
+    const ok = subset.filter((a) => a.isCorrect).length;
+    return {
+      level,
+      label: level === 'mudah' ? 'Mudah' : level === 'sedang' ? 'Sedang' : 'Sulit',
+      total: subset.length,
+      correct: ok,
+    };
+  });
+
+  const modeLabel =
+    mode === 'exam-sim'
+      ? 'Simulasi Ujian'
+      : mode === 'full'
+        ? 'Paket Lengkap'
+        : 'Latihan PG';
+
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
       {/* Score Summary Card */}
@@ -47,7 +78,8 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1.5">
               <p className="text-xs font-semibold" style={{ color: '#8197ff' }}>
-                Hasil Latihan ASAS · {subject.name}
+                Evaluasi {modeLabel} · {subject.name}
+                {timeExpired ? ' · Waktu Habis' : ''}
               </p>
               <h1 className="font-display text-2xl sm:text-4xl font-bold text-white tracking-tight">
                 {isAdmin ? 'Admin: RIJAL' : studentName}
@@ -55,15 +87,18 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
               <p className="text-xs sm:text-sm" style={{ color: 'var(--ink-muted)' }}>
                 Durasi pengerjaan:{' '}
                 <strong className="font-mono-num text-white">{formatDuration(durationSeconds)}</strong>{' '}
-                · Total {total} soal
+                · Total {total} soal ·{' '}
+                <span style={{ color: finalScore >= 75 ? 'var(--ok-ink)' : '#fcd34d' }}>
+                  {finalScore >= 75 ? 'Tuntas (≥ 75)' : 'Perlu Penguatan Materi'}
+                </span>
               </p>
             </div>
           </div>
 
-          {/* Explicit Benar / Salah / Nilai Akhir Grid */}
+          {/* Benar / Salah / Nilai Akhir */}
           <div className="grid grid-cols-3 gap-3">
             <div
-              className="p-4 rounded-xl border"
+              className="p-4 rounded-2xl border"
               style={{
                 backgroundColor: 'var(--ok-bg)',
                 borderColor: 'var(--ok-border)',
@@ -79,7 +114,7 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
             </div>
 
             <div
-              className="p-4 rounded-xl border"
+              className="p-4 rounded-2xl border"
               style={{
                 backgroundColor: 'var(--err-bg)',
                 borderColor: 'var(--err-border)',
@@ -95,7 +130,7 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
             </div>
 
             <div
-              className="p-4 rounded-xl border"
+              className="p-4 rounded-2xl border"
               style={{
                 backgroundColor:
                   finalScore >= 75
@@ -117,16 +152,33 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
             </div>
           </div>
 
+          {/* Evaluasi per Tingkat Kesulitan */}
+          <div className="grid grid-cols-3 gap-2.5 pt-1">
+            {difficultyStats.map((d) => (
+              <div
+                key={d.level}
+                className="p-3.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)] text-xs"
+              >
+                <span className="block" style={{ color: 'var(--ink-dim)' }}>
+                  Level {d.label}
+                </span>
+                <span className="font-mono-num font-bold text-white text-sm">
+                  {d.correct}/{d.total} benar
+                </span>
+              </div>
+            ))}
+          </div>
+
           {/* Save Status Banner */}
           <div className="text-xs font-medium">
             {saveStatus === 'saving' && (
-              <p className="px-3.5 py-2 rounded-lg border border-white/[0.12] bg-white/[0.04] inline-block text-white/80">
-                Menyimpan hasil latihan dan papan peringkat...
+              <p className="px-3.5 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)] inline-block text-white/80">
+                Menyimpan hasil latihan ke papan peringkat...
               </p>
             )}
             {saveStatus === 'saved' && (
               <p
-                className="px-3.5 py-2 rounded-lg border inline-block"
+                className="px-3.5 py-2 rounded-xl border inline-block"
                 style={{
                   backgroundColor: 'var(--ok-bg)',
                   color: 'var(--ok-ink)',
@@ -170,7 +222,16 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
               className="saas-btn saas-btn-primary px-4 py-2.5 font-semibold text-xs sm:text-sm flex items-center gap-2 whitespace-nowrap"
             >
               <RotateCcw className="w-4 h-4" aria-hidden="true" />
-              <span>Ulangi Latihan</span>
+              <span>Ulangi Sesi</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenTomorrow}
+              className="saas-btn saas-btn-ghost px-4 py-2.5 font-semibold text-xs sm:text-sm flex items-center gap-2 whitespace-nowrap"
+            >
+              <Calendar className="w-4 h-4" style={{ color: '#8197ff' }} aria-hidden="true" />
+              <span>Ujian Besok</span>
             </button>
 
             <button
@@ -179,7 +240,7 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
               className="saas-btn saas-btn-ghost px-4 py-2.5 font-semibold text-xs sm:text-sm flex items-center gap-2 whitespace-nowrap"
             >
               <Trophy className="w-4 h-4" style={{ color: '#fbbf24' }} aria-hidden="true" />
-              <span>Lihat Peringkat</span>
+              <span>Peringkat</span>
             </button>
 
             <button
@@ -187,7 +248,7 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
               onClick={onOpenSubject}
               className="saas-btn saas-btn-ghost px-4 py-2.5 font-semibold text-xs sm:text-sm whitespace-nowrap"
             >
-              Halaman {subject.shortName}
+              Detail {subject.shortName}
             </button>
 
             <button
@@ -196,7 +257,7 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
               className="saas-btn saas-btn-ghost px-4 py-2.5 font-semibold text-xs sm:text-sm flex items-center gap-1.5 whitespace-nowrap"
             >
               <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Dashboard</span>
+              <span>Semua Mapel</span>
             </button>
           </div>
         </section>
@@ -227,6 +288,7 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
                       : item.type === 'short-answer'
                         ? 'Isian Singkat'
                         : 'Uraian'}
+                    {item.difficulty ? ` · ${item.difficulty}` : ''}
                   </span>
                   <span
                     className="px-2.5 py-1 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5"
@@ -239,7 +301,14 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
                     {item.isCorrect ? (
                       <>
                         <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>Benar</span>
+                        <span>
+                          Benar
+                          {item.matchType === 'fuzzy'
+                            ? ' (Toleransi Typo)'
+                            : item.matchType === 'normalized'
+                              ? ' (Ejaan Cocok)'
+                              : ''}
+                        </span>
                       </>
                     ) : (
                       <>
@@ -255,22 +324,27 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
                 </p>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                  <div className="p-3 rounded-xl border border-white/[0.08] bg-black/30">
+                  <div className="p-3.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-input)]">
                     <span className="block mb-1" style={{ color: 'var(--ink-dim)' }}>
                       Jawabanmu:
                     </span>
                     <span className="font-semibold text-white">{item.userAnswer}</span>
                   </div>
                   <div
-                    className="p-3 rounded-xl border"
+                    className="p-3.5 rounded-2xl border"
                     style={{
                       backgroundColor: 'var(--ok-bg)',
                       borderColor: 'var(--ok-border)',
                       color: 'var(--ok-ink)',
                     }}
                   >
-                    <span className="block opacity-80 mb-1">Jawaban Benar:</span>
+                    <span className="block opacity-80 mb-1">Kunci Jawaban:</span>
                     <span className="font-semibold">{item.correctAnswer}</span>
+                    {item.acceptedVariations && item.acceptedVariations.length > 1 && (
+                      <span className="block text-[11px] opacity-80 mt-1">
+                        Variasi diterima: {item.acceptedVariations.join(', ')}
+                      </span>
+                    )}
                   </div>
                 </div>
 

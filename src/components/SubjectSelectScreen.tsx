@@ -1,8 +1,27 @@
-import React from 'react';
-import { ArrowRight, BookOpen, ScrollText, Sparkles, Trophy } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import {
+  ArrowRight,
+  BookOpen,
+  Calendar,
+  History,
+  Search,
+  Trophy,
+} from 'lucide-react';
+import { ASAS_SCHEDULE_2026 } from '../data/schedule';
 import { SUBJECTS } from '../data/subjects';
-import { LocalSubjectProgress, QuizAttempt, QuizMode, SubjectId } from '../types/quiz';
-import { countQuestionsBySubject } from '../utils/quizLogic';
+import {
+  LocalSubjectProgress,
+  PracticeHistoryEntry,
+  QuizAttempt,
+  QuizMode,
+  SubjectCategory,
+  SubjectId,
+} from '../types/quiz';
+import {
+  countQuestionsBySubject,
+  formatDateID,
+  formatDuration,
+} from '../utils/quizLogic';
 import { ScrollReveal } from './ScrollReveal';
 
 interface SubjectSelectScreenProps {
@@ -10,62 +29,57 @@ interface SubjectSelectScreenProps {
   isAdmin: boolean;
   attempts: QuizAttempt[];
   localProgress: Partial<Record<SubjectId, LocalSubjectProgress>>;
+  practiceHistory: PracticeHistoryEntry[];
   onOpenSubjectPage: (subjectId: SubjectId) => void;
   onQuickStartQuiz: (subjectId: SubjectId, mode: QuizMode) => void;
+  onOpenTomorrow: () => void;
   onOpenLeaderboard: () => void;
   onOpenAdmin?: () => void;
 }
 
-function getAccentStyle(accent: 'indigo' | 'emerald' | 'amber' | 'rose') {
-  switch (accent) {
-    case 'indigo':
-      return {
-        color: '#818cf8',
-        bgSoft: 'rgba(99, 102, 241, 0.14)',
-        border: 'rgba(99, 102, 241, 0.35)',
-      };
-    case 'emerald':
-      return {
-        color: '#34d399',
-        bgSoft: 'rgba(16, 185, 129, 0.14)',
-        border: 'rgba(16, 185, 129, 0.35)',
-      };
-    case 'amber':
-      return {
-        color: '#fbbf24',
-        bgSoft: 'rgba(245, 158, 11, 0.14)',
-        border: 'rgba(245, 158, 11, 0.35)',
-      };
-    case 'rose':
-      return {
-        color: '#fb7185',
-        bgSoft: 'rgba(244, 63, 94, 0.14)',
-        border: 'rgba(244, 63, 94, 0.35)',
-      };
-  }
-}
-
-function getIcon(id: SubjectId) {
-  switch (id) {
-    case 'bahasa-inggris':
-      return BookOpen;
-    case 'akidah-akhlak':
-      return ScrollText;
-    case 'seni-budaya':
-      return Sparkles;
-  }
-}
+type CategoryFilter = 'all' | SubjectCategory;
 
 export const SubjectSelectScreen: React.FC<SubjectSelectScreenProps> = ({
   userName,
   isAdmin,
   attempts,
   localProgress,
+  practiceHistory,
   onOpenSubjectPage,
   onQuickStartQuiz,
+  onOpenTomorrow,
   onOpenLeaderboard,
   onOpenAdmin,
 }) => {
+  const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('all');
+  const [searchTerm, setSearchTerm] = useState('');
+
+  const scheduleMap = useMemo(() => {
+    const map = new Map<SubjectId, { dayLabel: string; time: string }>();
+    for (const day of ASAS_SCHEDULE_2026) {
+      for (const item of day.items) {
+        map.set(item.subjectId, {
+          dayLabel: day.dayLabel.split(',')[0],
+          time: `${item.startTime}–${item.endTime}`,
+        });
+      }
+    }
+    return map;
+  }, []);
+
+  const filteredSubjects = useMemo(() => {
+    const q = searchTerm.trim().toLowerCase();
+    return SUBJECTS.filter((s) => {
+      const matchCat = categoryFilter === 'all' || s.category === categoryFilter;
+      const matchQuery =
+        !q ||
+        s.name.toLowerCase().includes(q) ||
+        s.shortName.toLowerCase().includes(q) ||
+        s.topics.some((t) => t.toLowerCase().includes(q));
+      return matchCat && matchQuery;
+    });
+  }, [categoryFilter, searchTerm]);
+
   const completedSubjects = SUBJECTS.filter((s) => Boolean(localProgress[s.id])).length;
   const totalLocalAttempts = Object.values(localProgress).reduce(
     (sum, item) => sum + (item?.attemptsCount ?? 0),
@@ -87,31 +101,39 @@ export const SubjectSelectScreen: React.FC<SubjectSelectScreenProps> = ({
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="space-y-1">
               <p className="text-xs font-semibold" style={{ color: '#8197ff' }}>
-                Selamat datang, {isAdmin ? 'Admin RIJAL' : userName}
+                Dashboard B · {isAdmin ? 'Admin RIJAL' : userName}
               </p>
               <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white">
-                Dashboard Latihan ASAS
+                Latihan Semua Mapel (15 Mapel)
               </h1>
-              <p className="text-xs sm:text-sm max-w-xl" style={{ color: 'var(--ink-muted)' }}>
-                Pilih mata pelajaran untuk membuka halaman kisi-kisi &amp; progres, atau mulai
-                latihan pilihan ganda secara langsung.
+              <p className="text-xs sm:text-sm max-w-2xl" style={{ color: 'var(--ink-muted)' }}>
+                Seluruh mata pelajaran ASAS Kelas 7 MTsN 7 Klaten 2026/2027. Soal prioritas belum
+                dikerjakan tampil lebih dulu agar latihan tidak monoton.
               </p>
             </div>
 
-            <div className="flex flex-wrap gap-2.5 shrink-0">
+            <div className="flex flex-wrap gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={onOpenTomorrow}
+                className="saas-btn saas-btn-ghost px-3.5 py-2 text-xs font-semibold flex items-center gap-2 whitespace-nowrap"
+              >
+                <Calendar className="w-3.5 h-3.5" style={{ color: '#8197ff' }} aria-hidden="true" />
+                <span>Ujian Besok</span>
+              </button>
               <button
                 type="button"
                 onClick={onOpenLeaderboard}
-                className="saas-btn saas-btn-ghost px-4 py-2 text-xs font-semibold flex items-center gap-2 whitespace-nowrap"
+                className="saas-btn saas-btn-ghost px-3.5 py-2 text-xs font-semibold flex items-center gap-2 whitespace-nowrap"
               >
-                <Trophy className="w-4 h-4" style={{ color: '#fbbf24' }} aria-hidden="true" />
+                <Trophy className="w-3.5 h-3.5" style={{ color: '#fbbf24' }} aria-hidden="true" />
                 <span>Peringkat</span>
               </button>
               {isAdmin && onOpenAdmin && (
                 <button
                   type="button"
                   onClick={onOpenAdmin}
-                  className="saas-btn saas-btn-primary px-4 py-2 text-xs font-semibold whitespace-nowrap"
+                  className="saas-btn saas-btn-primary px-3.5 py-2 text-xs font-semibold whitespace-nowrap"
                 >
                   Panel Admin
                 </button>
@@ -121,29 +143,29 @@ export const SubjectSelectScreen: React.FC<SubjectSelectScreenProps> = ({
 
           {isAdmin && (
             <div
-              className="px-3.5 py-2.5 rounded-xl border text-xs font-medium"
+              className="px-4 py-2.5 rounded-2xl border text-xs font-medium"
               style={{
                 backgroundColor: 'var(--accent-amber-soft)',
                 borderColor: 'var(--accent-amber-border)',
                 color: '#fcd34d',
               }}
             >
-              Mode Uji Coba Admin aktif: Kamu bisa mencoba seluruh soal, dan skor tidak masuk ke
-              papan peringkat siswa.
+              Mode Uji Coba Admin aktif: Kamu bebas mencoba semua 15 mapel tanpa masuk ke peringkat
+              siswa.
             </div>
           )}
 
           {/* 4 Summary Metrics */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
-            <div className="saas-card p-3.5">
+            <div className="saas-card p-3.5" style={{ backgroundColor: 'var(--bg-secondary)' }}>
               <span className="block text-[11px] font-medium" style={{ color: 'var(--ink-dim)' }}>
-                Mata Pelajaran
+                Total Mapel Resmi
               </span>
               <span className="font-display font-mono-num text-2xl font-bold text-white">
                 {SUBJECTS.length}
               </span>
             </div>
-            <div className="saas-card p-3.5">
+            <div className="saas-card p-3.5" style={{ backgroundColor: 'var(--bg-secondary)' }}>
               <span className="block text-[11px] font-medium" style={{ color: 'var(--ink-dim)' }}>
                 Mapel Dilatih
               </span>
@@ -151,7 +173,7 @@ export const SubjectSelectScreen: React.FC<SubjectSelectScreenProps> = ({
                 {completedSubjects}/{SUBJECTS.length}
               </span>
             </div>
-            <div className="saas-card p-3.5">
+            <div className="saas-card p-3.5" style={{ backgroundColor: 'var(--bg-secondary)' }}>
               <span className="block text-[11px] font-medium" style={{ color: 'var(--ink-dim)' }}>
                 Rata-rata Terbaik
               </span>
@@ -159,7 +181,7 @@ export const SubjectSelectScreen: React.FC<SubjectSelectScreenProps> = ({
                 {avgBestScore}
               </span>
             </div>
-            <div className="saas-card p-3.5">
+            <div className="saas-card p-3.5" style={{ backgroundColor: 'var(--bg-secondary)' }}>
               <span className="block text-[11px] font-medium" style={{ color: 'var(--ink-dim)' }}>
                 Sesi Selesai
               </span>
@@ -168,110 +190,195 @@ export const SubjectSelectScreen: React.FC<SubjectSelectScreenProps> = ({
               </span>
             </div>
           </div>
+
+          {/* Filter & Search Bar */}
+          <div className="pt-3 border-t border-[var(--border-subtle)] flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Kategori mapel">
+              {(
+                [
+                  { id: 'all', label: `Semua (${SUBJECTS.length})` },
+                  { id: 'umum', label: 'Umum' },
+                  { id: 'keagamaan', label: 'Keagamaan' },
+                  { id: 'bahasa-seni', label: 'Bahasa & Seni' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={categoryFilter === tab.id}
+                  onClick={() => setCategoryFilter(tab.id)}
+                  className={`saas-btn px-3 py-1.5 text-xs font-medium whitespace-nowrap ${
+                    categoryFilter === tab.id ? 'saas-btn-primary' : 'saas-btn-ghost'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="relative w-full md:w-72">
+              <Search
+                className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none opacity-55"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Cari mapel atau materi..."
+                aria-label="Cari mata pelajaran"
+                className="saas-input w-full pl-9 pr-3 py-2 text-xs font-medium"
+              />
+            </div>
+          </div>
         </section>
       </ScrollReveal>
 
-      {/* 3 Subject Cards */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-stretch">
-        {SUBJECTS.map((subject, idx) => {
-          const Icon = getIcon(subject.id);
-          const accent = getAccentStyle(subject.accentColor);
-          const counts = countQuestionsBySubject(subject.id);
-          const myProgress = localProgress[subject.id];
-          const topAttempt = attempts.find((a) => a.subjectId === subject.id);
+      {/* Subject Grid */}
+      {filteredSubjects.length === 0 ? (
+        <div className="saas-card p-8 text-center text-sm" style={{ color: 'var(--ink-muted)' }}>
+          Tidak ditemukan mata pelajaran yang sesuai dengan pencarian "{searchTerm}".
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 items-stretch">
+          {filteredSubjects.map((subject, idx) => {
+            const counts = countQuestionsBySubject(subject.id);
+            const myProgress = localProgress[subject.id];
+            const topAttempt = attempts.find((a) => a.subjectId === subject.id);
+            const sched = scheduleMap.get(subject.id);
 
-          return (
-            <ScrollReveal key={subject.id} delayMs={idx * 50}>
-              <article className="saas-card saas-card-interactive p-5 sm:p-6 h-full flex flex-col justify-between gap-5">
-                <div className="space-y-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="space-y-1 min-w-0">
-                      <p className="text-[11px] font-semibold" style={{ color: accent.color }}>
-                        {subject.subtitle}
-                      </p>
-                      <h2 className="font-display text-xl sm:text-2xl font-bold text-white leading-tight">
-                        {subject.name}
-                      </h2>
-                    </div>
-
-                    <div
-                      className="w-10 h-10 rounded-xl border flex items-center justify-center shrink-0"
-                      style={{
-                        backgroundColor: accent.bgSoft,
-                        borderColor: accent.border,
-                        color: accent.color,
-                      }}
-                      aria-hidden="true"
-                    >
-                      <Icon className="w-5 h-5" />
-                    </div>
-                  </div>
-
-                  <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
-                    {subject.description}
-                  </p>
-
-                  <p
-                    className="text-[11px] font-mono-num"
-                    style={{ color: 'var(--ink-dim)' }}
-                  >
-                    {counts.mc} PG · {counts.short} Isian · {counts.essay} Uraian · Total{' '}
-                    {counts.total} Soal
-                  </p>
-
-                  {/* Personal Progress Preview */}
-                  <div className="pt-3 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2 text-xs">
-                    {myProgress ? (
-                      <div className="font-mono-num flex flex-wrap items-center gap-3">
-                        <span className="text-white/90 font-semibold">
-                          Terbaik: {myProgress.bestScore}
-                        </span>
-                        <span style={{ color: 'var(--ok-ink)' }}>
-                          Benar {myProgress.lastCorrect}
-                        </span>
-                        <span style={{ color: 'var(--err-ink)' }}>
-                          Salah {myProgress.lastWrong}
-                        </span>
+            return (
+              <ScrollReveal key={subject.id} delayMs={Math.min(idx, 8) * 35}>
+                <article className="saas-card saas-card-interactive p-5 h-full flex flex-col justify-between gap-4">
+                  <div className="space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex items-center gap-2 text-[11px] font-mono-num" style={{ color: 'var(--ink-dim)' }}>
+                          <span>#{String(subject.order).padStart(2, '0')}</span>
+                          {sched && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span>
+                                {sched.dayLabel} {sched.time}
+                              </span>
+                            </>
+                          )}
+                        </div>
+                        <h2 className="font-display text-lg font-bold text-white leading-snug">
+                          {subject.name}
+                        </h2>
                       </div>
-                    ) : (
-                      <span style={{ color: 'var(--ink-dim)' }}>Belum ada progres pribadi</span>
-                    )}
 
-                    {topAttempt && (
-                      <span
-                        className="text-[11px] font-mono-num"
-                        style={{ color: 'var(--ink-muted)' }}
-                      >
-                        Top 1: {topAttempt.studentName} ({topAttempt.score})
-                      </span>
-                    )}
+                      <BookOpen
+                        className="w-4 h-4 shrink-0 mt-1 opacity-60"
+                        aria-hidden="true"
+                      />
+                    </div>
+
+                    <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
+                      {subject.description}
+                    </p>
+
+                    <div className="text-[11px] font-mono-num space-y-0.5" style={{ color: 'var(--ink-dim)' }}>
+                      <p>
+                        {counts.mc} PG · {counts.short} Isian
+                        {counts.essay > 0 ? ` · ${counts.essay} Uraian` : ''} · Total {counts.total} Soal
+                      </p>
+                      <p>
+                        Level: {counts.mudah} Mudah · {counts.sedang} Sedang · {counts.sulit} Sulit
+                      </p>
+                    </div>
+
+                    {/* Personal Progress Preview */}
+                    <div className="pt-2.5 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2 text-xs">
+                      {myProgress ? (
+                        <div className="font-mono-num flex flex-wrap items-center gap-2.5">
+                          <span className="text-white font-semibold">
+                            Terbaik: {myProgress.bestScore}
+                          </span>
+                          <span style={{ color: 'var(--ok-ink)' }}>
+                            {myProgress.lastCorrect}/{myProgress.lastTotal}
+                          </span>
+                        </div>
+                      ) : (
+                        <span style={{ color: 'var(--ink-dim)' }}>Belum dilatih</span>
+                      )}
+
+                      {topAttempt && (
+                        <span
+                          className="text-[11px] font-mono-num truncate max-w-[140px]"
+                          style={{ color: 'var(--ink-muted)' }}
+                        >
+                          Top 1: {topAttempt.studentName} ({topAttempt.score})
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Actions */}
+                  <div className="flex items-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => onOpenSubjectPage(subject.id)}
+                      className="saas-btn saas-btn-primary flex-1 px-3 py-2 text-xs font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap"
+                    >
+                      <span>Detail &amp; Kisi-Kisi</span>
+                      <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => onQuickStartQuiz(subject.id, 'mc-only')}
+                      className="saas-btn saas-btn-ghost px-3 py-2 text-xs font-semibold whitespace-nowrap"
+                    >
+                      PG ({counts.mc})
+                    </button>
+                  </div>
+                </article>
+              </ScrollReveal>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Practice History Summary */}
+      {practiceHistory.length > 0 && (
+        <ScrollReveal>
+          <section className="saas-card p-5 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display text-base font-bold text-white flex items-center gap-2">
+                <History className="w-4 h-4" style={{ color: '#8197ff' }} aria-hidden="true" />
+                <span>Riwayat Latihan Terakhir</span>
+              </h2>
+              <span className="text-xs font-mono-num" style={{ color: 'var(--ink-dim)' }}>
+                {practiceHistory.length} Sesi Tercatat
+              </span>
+            </div>
+
+            <div className="divide-y divide-[var(--border-subtle)]">
+              {practiceHistory.slice(0, 5).map((item) => (
+                <div
+                  key={item.id}
+                  className="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                >
+                  <div>
+                    <p className="font-semibold text-white">{item.subjectName}</p>
+                    <p className="font-mono-num text-[11px]" style={{ color: 'var(--ink-dim)' }}>
+                      {formatDateID(item.completedAtMs)} · Durasi {formatDuration(item.durationSeconds)}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-4 font-mono-num">
+                    <span style={{ color: 'var(--ok-ink)' }}>Benar {item.correctCount}</span>
+                    <span style={{ color: 'var(--err-ink)' }}>Salah {item.wrongCount}</span>
+                    <span className="font-bold text-white">Nilai {item.score}</span>
                   </div>
                 </div>
-
-                {/* Actions */}
-                <div className="flex flex-wrap items-center gap-2.5 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => onOpenSubjectPage(subject.id)}
-                    className="saas-btn saas-btn-primary flex-1 px-4 py-2.5 text-xs font-semibold flex items-center justify-center gap-2 whitespace-nowrap"
-                  >
-                    <span>Buka Halaman Mapel</span>
-                    <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => onQuickStartQuiz(subject.id, 'mc-only')}
-                    className="saas-btn saas-btn-ghost px-3.5 py-2.5 text-xs font-semibold whitespace-nowrap"
-                  >
-                    Mulai PG ({counts.mc})
-                  </button>
-                </div>
-              </article>
-            </ScrollReveal>
-          );
-        })}
-      </div>
+              ))}
+            </div>
+          </section>
+        </ScrollReveal>
+      )}
     </div>
   );
 };

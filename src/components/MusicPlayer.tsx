@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ChevronDown,
-  Disc3,
-  Flame,
+  ExternalLink,
+  Link2,
   ListMusic,
   Music,
   Pause,
@@ -10,7 +10,6 @@ import {
   Plus,
   Repeat,
   Repeat1,
-  Search,
   SkipBack,
   SkipForward,
   Trash2,
@@ -18,25 +17,19 @@ import {
   X,
 } from 'lucide-react';
 
-export interface MusicTrack {
+export type RepeatMode = 'off' | 'all' | 'one';
+export type MediaProvider = 'youtube' | 'spotify';
+
+export interface SavedMediaItem {
   id: string;
   title: string;
-  artist: string;
-  duration: number;
-  artworkUrl?: string;
-  streamUrl: string;
-  genre?: string;
+  url: string;
+  provider: MediaProvider;
+  kind: 'track' | 'playlist' | 'album';
+  youtubeVideoId?: string;
+  youtubePlaylistId?: string;
+  spotifyEmbedUrl?: string;
 }
-
-export interface Playlist {
-  id: string;
-  name: string;
-  tracks: MusicTrack[];
-  createdAt: number;
-}
-
-export type RepeatMode = 'off' | 'all' | 'one';
-type PlayerTab = 'viral' | 'search' | 'playlists';
 
 interface MusicPlayerProps {
   isOpen: boolean;
@@ -45,136 +38,188 @@ interface MusicPlayerProps {
   onPlayingChange: (playing: boolean, trackTitle?: string, hasTrack?: boolean) => void;
 }
 
-interface AudiusRawTrack {
-  id?: string;
-  title?: string;
-  duration?: number;
-  genre?: string;
-  is_streamable?: boolean;
-  is_delete?: boolean;
-  user?: {
-    name?: string;
-  };
-  artwork?: {
-    '150x150'?: string;
-    '480x480'?: string;
-  } | null;
+interface YTPlayerInstance {
+  playVideo: () => void;
+  pauseVideo: () => void;
+  stopVideo: () => void;
+  nextVideo: () => void;
+  previousVideo: () => void;
+  setVolume: (vol: number) => void;
+  setLoop: (loop: boolean) => void;
+  loadVideoById: (id: string) => void;
+  loadPlaylist: (opts: { list: string; listType: 'playlist'; index?: number }) => void;
+  getPlayerState: () => number;
+  getVideoData?: () => { title?: string };
+  destroy: () => void;
 }
 
-interface ViralCategory {
-  id: string;
-  label: string;
-  mode: 'trending' | 'queries';
-  queries?: string[];
+declare global {
+  interface Window {
+    YT?: {
+      Player: new (
+        element: HTMLElement | string,
+        config: {
+          height?: string | number;
+          width?: string | number;
+          videoId?: string;
+          playerVars?: Record<string, string | number>;
+          events?: {
+            onReady?: (event: { target: YTPlayerInstance }) => void;
+            onStateChange?: (event: { data: number; target: YTPlayerInstance }) => void;
+            onError?: () => void;
+          };
+        }
+      ) => YTPlayerInstance;
+      PlayerState?: {
+        ENDED: number;
+        PLAYING: number;
+        PAUSED: number;
+      };
+    };
+    onYouTubeIframeAPIReady?: () => void;
+  }
 }
 
-const APP_NAME = 'LatihanASAS7';
-const AUDIUS_HOSTS = ['https://api.audius.co', 'https://discoveryprovider.audius.co'];
-const PLAYLIST_STORAGE_KEY = 'asas7_music_playlists_v1';
+const MEDIA_STORAGE_KEY = 'asas7_embed_music_v1';
 
-const VIRAL_CATEGORIES: ViralCategory[] = [
-  { id: 'tiktok-viral', label: 'Viral TikTok', mode: 'queries', queries: ['tiktok viral', 'dj tiktok'] },
-  { id: 'trending', label: 'Trending Global', mode: 'trending' },
-  { id: 'jedag-jedug', label: 'DJ & Jedag Jedug', mode: 'queries', queries: ['jedag jedug', 'dj viral'] },
-  { id: 'slowed-sped', label: 'Slowed & Sped Up', mode: 'queries', queries: ['sped up', 'slowed'] },
-  { id: 'phonk', label: 'Phonk Viral', mode: 'queries', queries: ['phonk'] },
-  { id: 'indo-pop', label: 'Pop & Galau Indo', mode: 'queries', queries: ['pop indonesia', 'lagu galau', 'bernadya'] },
-  { id: 'lofi-focus', label: 'Lofi & Piano Fokus', mode: 'queries', queries: ['lofi study', 'piano study'] },
-  { id: 'sholawat', label: 'Sholawat & Nasyid', mode: 'queries', queries: ['sholawat', 'nasyid'] },
-];
+interface StoredMusicState {
+  queue: SavedMediaItem[];
+  activeId: string | null;
+  volume: number;
+  repeatMode: RepeatMode;
+}
 
-const QUICK_QUERIES = [
-  'TikTok Viral',
-  'DJ TikTok',
-  'Sped Up',
-  'Phonk',
-  'Bernadya',
-  'Tulus',
-  'Hindia',
-  'Maher Zain',
-  'Sholawat',
-  'Lofi Study',
-];
+const DEFAULT_STORED_STATE: StoredMusicState = {
+  queue: [
+    {
+      id: 'preset_yt_lofi',
+      title: 'Lofi Hip Hop Radio — Beats to Study (YouTube)',
+      url: 'https://www.youtube.com/watch?v=jfKfPfyJRdk',
+      provider: 'youtube',
+      kind: 'track',
+      youtubeVideoId: 'jfKfPfyJRdk',
+    },
+  ],
+  activeId: null,
+  volume: 80,
+  repeatMode: 'all',
+};
 
-function loadPlaylists(): Playlist[] {
+function loadStoredMusic(): StoredMusicState {
   try {
-    const raw = localStorage.getItem(PLAYLIST_STORAGE_KEY);
-    if (!raw) return [];
+    const raw = localStorage.getItem(MEDIA_STORAGE_KEY);
+    if (!raw) return DEFAULT_STORED_STATE;
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    return {
+      queue: Array.isArray(parsed.queue) && parsed.queue.length > 0 ? parsed.queue : DEFAULT_STORED_STATE.queue,
+      activeId: typeof parsed.activeId === 'string' ? parsed.activeId : null,
+      volume:
+        typeof parsed.volume === 'number' ? Math.max(0, Math.min(100, parsed.volume)) : 80,
+      repeatMode:
+        parsed.repeatMode === 'off' || parsed.repeatMode === 'all' || parsed.repeatMode === 'one'
+          ? parsed.repeatMode
+          : 'all',
+    };
   } catch {
-    return [];
+    return DEFAULT_STORED_STATE;
   }
 }
 
-function savePlaylists(playlists: Playlist[]): void {
+function saveStoredMusic(state: StoredMusicState): void {
   try {
-    localStorage.setItem(PLAYLIST_STORAGE_KEY, JSON.stringify(playlists));
+    localStorage.setItem(MEDIA_STORAGE_KEY, JSON.stringify(state));
   } catch {
-    // Ignore storage quota errors
+    // Ignore storage error
   }
 }
 
-function formatSec(seconds: number): string {
-  const safe = Math.max(0, Math.floor(Number.isFinite(seconds) ? seconds : 0));
-  const h = Math.floor(safe / 3600);
-  const m = Math.floor((safe % 3600) / 60);
-  const s = safe % 60;
-  if (h > 0) {
-    return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+export function parseMusicUrl(rawUrl: string, customTitle?: string): SavedMediaItem | null {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return null;
+
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed.startsWith('http') ? trimmed : `https://${trimmed}`);
+  } catch {
+    return null;
   }
-  return `${m}:${String(s).padStart(2, '0')}`;
-}
 
-function mapAudiusTracks(rawList: AudiusRawTrack[], host: string): MusicTrack[] {
-  return rawList
-    .filter(
-      (item) =>
-        Boolean(item.id) &&
-        item.is_streamable === true &&
-        item.is_delete !== true &&
-        typeof item.duration === 'number' &&
-        item.duration >= 25
-    )
-    .map((item) => ({
-      id: String(item.id),
-      title: (item.title || 'Tanpa Judul').trim(),
-      artist: (item.user?.name || 'Artis Independen').trim(),
-      duration: item.duration || 0,
-      artworkUrl: item.artwork?.['150x150'] || item.artwork?.['480x480'] || undefined,
-      streamUrl: `${host}/v1/tracks/${encodeURIComponent(String(item.id))}/stream?app_name=${APP_NAME}`,
-      genre: item.genre || undefined,
-    }));
-}
+  const host = parsed.hostname.toLowerCase();
 
-function deduplicateTracks(list: MusicTrack[]): MusicTrack[] {
-  const seen = new Set<string>();
-  const out: MusicTrack[] = [];
-  for (const item of list) {
-    if (!seen.has(item.id)) {
-      seen.add(item.id);
-      out.push(item);
+  // YouTube & YouTube Music
+  if (
+    host === 'youtu.be' ||
+    host.endsWith('youtube.com')
+  ) {
+    const listId = parsed.searchParams.get('list') || undefined;
+    let videoId = parsed.searchParams.get('v') || undefined;
+
+    if (!videoId && host === 'youtu.be') {
+      const seg = parsed.pathname.split('/').filter(Boolean)[0];
+      if (seg) videoId = seg;
     }
-  }
-  return out;
-}
 
-async function fetchAudiusEndpoint(path: string): Promise<{ tracks: MusicTrack[]; host: string }> {
-  let lastErr: unknown = null;
-  for (const host of AUDIUS_HOSTS) {
-    try {
-      const res = await fetch(`${host}${path}`);
-      if (!res.ok) {
-        throw new Error(`HTTP ${res.status}`);
-      }
-      const json = await res.json();
-      const rawList: AudiusRawTrack[] = Array.isArray(json?.data) ? json.data : [];
-      return { tracks: mapAudiusTracks(rawList, host), host };
-    } catch (err) {
-      lastErr = err;
+    if (!videoId && parsed.pathname.includes('/shorts/')) {
+      const parts = parsed.pathname.split('/shorts/')[1];
+      videoId = parts?.split('/')[0];
     }
+
+    if (!videoId && parsed.pathname.includes('/embed/')) {
+      const parts = parsed.pathname.split('/embed/')[1];
+      videoId = parts?.split('/')[0];
+    }
+
+    if (!videoId && parsed.pathname.includes('/live/')) {
+      const parts = parsed.pathname.split('/live/')[1];
+      videoId = parts?.split('/')[0];
+    }
+
+    if (!videoId && !listId) return null;
+
+    const kind = listId && !videoId ? 'playlist' : 'track';
+    const defaultLabel =
+      kind === 'playlist'
+        ? `Playlist YouTube (${listId?.slice(0, 10)}...)`
+        : `Video YouTube (${videoId})`;
+
+    return {
+      id: `yt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      title: customTitle?.trim() || defaultLabel,
+      url: trimmed,
+      provider: 'youtube',
+      kind,
+      youtubeVideoId: videoId,
+      youtubePlaylistId: listId,
+    };
   }
-  throw lastErr instanceof Error ? lastErr : new Error('Gagal terhubung ke layanan musik.');
+
+  // Spotify
+  if (host === 'open.spotify.com') {
+    const segments = parsed.pathname.split('/').filter(Boolean);
+    // Support optional locale prefix like /intl-id/track/...
+    const typeIdx = segments.findIndex((s) =>
+      ['track', 'playlist', 'album', 'episode'].includes(s)
+    );
+    if (typeIdx === -1 || !segments[typeIdx + 1]) return null;
+
+    const spotifyType = segments[typeIdx];
+    const spotifyId = segments[typeIdx + 1];
+    const kind =
+      spotifyType === 'playlist' ? 'playlist' : spotifyType === 'album' ? 'album' : 'track';
+
+    return {
+      id: `sp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      title: customTitle?.trim() || `Spotify ${spotifyType} (${spotifyId.slice(0, 8)}...)`,
+      url: trimmed,
+      provider: 'spotify',
+      kind,
+      spotifyEmbedUrl: `https://open.spotify.com/embed/${spotifyType}/${encodeURIComponent(
+        spotifyId
+      )}?utm_source=generator&theme=0`,
+    };
+  }
+
+  return null;
 }
 
 export const MusicPlayer: React.FC<MusicPlayerProps> = ({
@@ -183,564 +228,354 @@ export const MusicPlayer: React.FC<MusicPlayerProps> = ({
   onClose,
   onPlayingChange,
 }) => {
-  const [activeTab, setActiveTab] = useState<PlayerTab>('viral');
+  const initialRef = useRef<StoredMusicState | null>(null);
+  if (!initialRef.current) {
+    initialRef.current = loadStoredMusic();
+  }
 
-  const [activeCategoryId, setActiveCategoryId] = useState<string>('tiktok-viral');
-  const [viralTracks, setViralTracks] = useState<MusicTrack[]>([]);
-  const [isLoadingViral, setIsLoadingViral] = useState(false);
-  const [viralError, setViralError] = useState('');
+  const [queue, setQueue] = useState<SavedMediaItem[]>(initialRef.current.queue);
+  const [activeId, setActiveId] = useState<string | null>(initialRef.current.activeId);
+  const [volume, setVolume] = useState<number>(initialRef.current.volume);
+  const [repeatMode, setRepeatMode] = useState<RepeatMode>(initialRef.current.repeatMode);
 
-  const [searchQuery, setSearchQuery] = useState('TikTok Viral');
-  const [searchResults, setSearchResults] = useState<MusicTrack[]>([]);
-  const [isSearching, setIsSearching] = useState(false);
-  const [searchError, setSearchError] = useState('');
-
-  const [queue, setQueue] = useState<MusicTrack[]>([]);
-  const [queueLabel, setQueueLabel] = useState<string>('Viral TikTok');
-  const [currentTrackIndex, setCurrentTrackIndex] = useState<number>(-1);
+  const [urlInput, setUrlInput] = useState('');
+  const [titleInput, setTitleInput] = useState('');
+  const [urlError, setUrlError] = useState('');
   const [isPlaying, setIsPlaying] = useState(false);
-  const [repeatMode, setRepeatMode] = useState<RepeatMode>('all');
-  const [currentTime, setCurrentTime] = useState(0);
-  const [duration, setDuration] = useState(0);
-  const [volume, setVolume] = useState(0.85);
-  const [playbackStatus, setPlaybackStatus] = useState('');
+  const [ytReady, setYtReady] = useState(false);
+  const [statusNotice, setStatusNotice] = useState('');
 
-  const [playlists, setPlaylists] = useState<Playlist[]>(() => loadPlaylists());
-  const [selectedPlaylistId, setSelectedPlaylistId] = useState<string>(() => {
-    const initial = loadPlaylists();
-    return initial[0]?.id ?? '';
-  });
-  const [newPlaylistName, setNewPlaylistName] = useState('');
-  const [addingTrack, setAddingTrack] = useState<MusicTrack | null>(null);
-  const [toastMsg, setToastMsg] = useState('');
-  const [confirmDeletePlaylistId, setConfirmDeletePlaylistId] = useState<string | null>(null);
-
-  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const ytMountRef = useRef<HTMLDivElement | null>(null);
+  const ytPlayerRef = useRef<YTPlayerInstance | null>(null);
   const repeatModeRef = useRef<RepeatMode>(repeatMode);
-  const queueRef = useRef<MusicTrack[]>(queue);
-  const currentIndexRef = useRef<number>(currentTrackIndex);
-  const toastTimerRef = useRef<number | null>(null);
-  const categoryCacheRef = useRef<Record<string, MusicTrack[]>>({});
+  const queueRef = useRef<SavedMediaItem[]>(queue);
+  const activeIdRef = useRef<string | null>(activeId);
+  const volumeRef = useRef<number>(volume);
+  const playAttemptRef = useRef<boolean>(false);
 
   repeatModeRef.current = repeatMode;
   queueRef.current = queue;
-  currentIndexRef.current = currentTrackIndex;
+  activeIdRef.current = activeId;
+  volumeRef.current = volume;
 
-  const currentTrack = currentTrackIndex >= 0 ? queue[currentTrackIndex] ?? null : null;
+  const activeItem = queue.find((item) => item.id === activeId) ?? null;
+  const activeIndex = activeItem ? queue.findIndex((i) => i.id === activeItem.id) : -1;
 
-  const showToast = useCallback((msg: string) => {
-    setToastMsg(msg);
-    if (toastTimerRef.current) {
-      window.clearTimeout(toastTimerRef.current);
-    }
-    toastTimerRef.current = window.setTimeout(() => {
-      setToastMsg('');
-    }, 2600);
-  }, []);
-
+  // Persist to localStorage
   useEffect(() => {
-    return () => {
-      if (toastTimerRef.current) {
-        window.clearTimeout(toastTimerRef.current);
-      }
-    };
-  }, []);
-
-  useEffect(() => {
-    savePlaylists(playlists);
-    if (playlists.length > 0 && !playlists.some((p) => p.id === selectedPlaylistId)) {
-      setSelectedPlaylistId(playlists[0].id);
-    } else if (playlists.length === 0 && selectedPlaylistId) {
-      setSelectedPlaylistId('');
-    }
-  }, [playlists, selectedPlaylistId]);
-
-  useEffect(() => {
-    if (audioRef.current) {
-      audioRef.current.volume = volume;
-    }
-  }, [volume]);
+    saveStoredMusic({ queue, activeId, volume, repeatMode });
+  }, [queue, activeId, volume, repeatMode]);
 
   useEffect(() => {
     onPlayingChange(
       isPlaying,
-      currentTrack ? `${currentTrack.title} — ${currentTrack.artist}` : undefined,
-      Boolean(currentTrack)
+      activeItem?.title,
+      Boolean(activeItem)
     );
-  }, [isPlaying, currentTrack, onPlayingChange]);
-
-  const loadCategory = useCallback(async (categoryId: string) => {
-    setActiveCategoryId(categoryId);
-    setViralError('');
-
-    const cached = categoryCacheRef.current[categoryId];
-    if (cached && cached.length > 0) {
-      setViralTracks(cached);
-      return;
-    }
-
-    const cat = VIRAL_CATEGORIES.find((c) => c.id === categoryId) ?? VIRAL_CATEGORIES[0];
-    setIsLoadingViral(true);
-
-    try {
-      let tracks: MusicTrack[] = [];
-      if (cat.mode === 'trending') {
-        const res = await fetchAudiusEndpoint(
-          `/v1/tracks/trending?limit=35&app_name=${APP_NAME}`
-        );
-        tracks = res.tracks;
-      } else {
-        const queries = cat.queries ?? ['tiktok viral'];
-        const batches = await Promise.all(
-          queries.map((q) =>
-            fetchAudiusEndpoint(
-              `/v1/tracks/search?query=${encodeURIComponent(q)}&limit=30&app_name=${APP_NAME}`
-            ).then((r) => r.tracks)
-          )
-        );
-        tracks = deduplicateTracks(batches.flat()).slice(0, 40);
-      }
-
-      categoryCacheRef.current[categoryId] = tracks;
-      setViralTracks(tracks);
-      if (tracks.length === 0) {
-        setViralError('Belum ada lagu tersedia di kategori ini saat ini.');
-      }
-    } catch {
-      setViralError('Gagal memuat daftar lagu. Periksa koneksi internet lalu coba lagi.');
-    } finally {
-      setIsLoadingViral(false);
-    }
-  }, []);
-
-  const searchSongs = useCallback(async (term: string) => {
-    const cleaned = term.trim();
-    if (!cleaned) return;
-    setIsSearching(true);
-    setSearchError('');
-
-    try {
-      const primary = await fetchAudiusEndpoint(
-        `/v1/tracks/search?query=${encodeURIComponent(cleaned)}&limit=40&app_name=${APP_NAME}`
-      );
-      let combined = primary.tracks;
-
-      const words = cleaned.split(/\s+/).filter((w) => w.length >= 3);
-      if (combined.length < 8 && words.length > 1) {
-        try {
-          const fallback = await fetchAudiusEndpoint(
-            `/v1/tracks/search?query=${encodeURIComponent(words[0])}&limit=30&app_name=${APP_NAME}`
-          );
-          combined = deduplicateTracks([...combined, ...fallback.tracks]);
-        } catch {
-          // Keep primary results
-        }
-      }
-
-      const finalResults = combined.slice(0, 40);
-      setSearchResults(finalResults);
-      if (finalResults.length === 0) {
-        setSearchError(
-          `Tidak ditemukan lagu penuh untuk "${cleaned}". Coba kata kunci lebih umum (mis. DJ TikTok, Slowed, Phonk, atau Pop).`
-        );
-      }
-    } catch {
-      setSearchError('Gagal mencari lagu. Periksa koneksi internet lalu coba lagi.');
-    } finally {
-      setIsSearching(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void loadCategory('tiktok-viral');
-    void searchSongs('TikTok Viral');
-  }, [loadCategory, searchSongs]);
-
-  const startQueueAt = useCallback(
-    async (targetQueue: MusicTrack[], index: number, label: string) => {
-      const target = targetQueue[index];
-      const audio = audioRef.current;
-      if (!target || !audio) return;
-
-      setQueue(targetQueue);
-      setQueueLabel(label);
-      setCurrentTrackIndex(index);
-      setCurrentTime(0);
-      setDuration(target.duration || 0);
-      setPlaybackStatus('');
-
-      audio.src = target.streamUrl;
-      audio.load();
-      try {
-        await audio.play();
-        setIsPlaying(true);
-      } catch {
-        setIsPlaying(false);
-        setPlaybackStatus('Tekan tombol Putar untuk memulai audio.');
-      }
-    },
-    []
-  );
-
-  const playTrackInCurrentQueue = useCallback(async (index: number) => {
-    const list = queueRef.current;
-    const target = list[index];
-    const audio = audioRef.current;
-    if (!target || !audio) return;
-
-    setCurrentTrackIndex(index);
-    setCurrentTime(0);
-    setDuration(target.duration || 0);
-    setPlaybackStatus('');
-
-    audio.src = target.streamUrl;
-    audio.load();
-    try {
-      await audio.play();
-      setIsPlaying(true);
-    } catch {
-      setIsPlaying(false);
-      setPlaybackStatus('Tekan tombol Putar untuk melanjutkan.');
-    }
-  }, []);
-
-  const togglePlayPause = useCallback(async () => {
-    const audio = audioRef.current;
-    if (!audio) return;
-
-    if (!currentTrack) {
-      if (viralTracks.length > 0) {
-        await startQueueAt(viralTracks, 0, 'Viral TikTok');
-      } else if (searchResults.length > 0) {
-        await startQueueAt(searchResults, 0, 'Hasil Pencarian');
-      }
-      return;
-    }
-
-    if (audio.paused) {
-      try {
-        await audio.play();
-        setIsPlaying(true);
-        setPlaybackStatus('');
-      } catch {
-        setIsPlaying(false);
-        setPlaybackStatus('Browser menunda pemutaran. Coba tekan Putar sekali lagi.');
-      }
-    } else {
-      audio.pause();
-      setIsPlaying(false);
-    }
-  }, [currentTrack, viralTracks, searchResults, startQueueAt]);
+  }, [activeItem, isPlaying, onPlayingChange]);
 
   const handleNext = useCallback(() => {
     const list = queueRef.current;
     if (list.length === 0) return;
-    const idx = currentIndexRef.current;
-    const nextIdx = idx + 1 >= list.length ? 0 : idx + 1;
-    void playTrackInCurrentQueue(nextIdx);
-  }, [playTrackInCurrentQueue]);
+
+    const currentItem = list.find((i) => i.id === activeIdRef.current);
+    if (
+      currentItem?.provider === 'youtube' &&
+      currentItem.youtubePlaylistId &&
+      ytPlayerRef.current &&
+      list.length === 1
+    ) {
+      ytPlayerRef.current.nextVideo();
+      return;
+    }
+
+    const idx = list.findIndex((i) => i.id === activeIdRef.current);
+    const nextIdx = idx < 0 || idx + 1 >= list.length ? 0 : idx + 1;
+    setActiveId(list[nextIdx].id);
+    playAttemptRef.current = true;
+    setStatusNotice('');
+  }, []);
 
   const handlePrev = useCallback(() => {
     const list = queueRef.current;
     if (list.length === 0) return;
-    const audio = audioRef.current;
-    if (audio && audio.currentTime > 4) {
-      audio.currentTime = 0;
-      setCurrentTime(0);
+    const idx = list.findIndex((i) => i.id === activeIdRef.current);
+    const prevIdx = idx <= 0 ? list.length - 1 : idx - 1;
+    setActiveId(list[prevIdx].id);
+    playAttemptRef.current = true;
+    setStatusNotice('');
+  }, []);
+
+  // Load YouTube IFrame API script once
+  useEffect(() => {
+    if (window.YT?.Player) {
+      setYtReady(true);
       return;
     }
-    const idx = currentIndexRef.current;
-    const prevIdx = idx - 1 < 0 ? list.length - 1 : idx - 1;
-    void playTrackInCurrentQueue(prevIdx);
-  }, [playTrackInCurrentQueue]);
 
-  const handleTrackEnded = useCallback(() => {
-    const mode = repeatModeRef.current;
-    const list = queueRef.current;
-    const idx = currentIndexRef.current;
-    const audio = audioRef.current;
+    const existing = document.querySelector('script[src="https://www.youtube.com/iframe_api"]');
+    const prevCallback = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => {
+      if (prevCallback) prevCallback();
+      setYtReady(true);
+    };
 
-    if (mode === 'one') {
-      if (audio) {
-        audio.currentTime = 0;
-        audio
-          .play()
-          .then(() => setIsPlaying(true))
-          .catch(() => setIsPlaying(false));
+    if (!existing) {
+      const script = document.createElement('script');
+      script.src = 'https://www.youtube.com/iframe_api';
+      script.async = true;
+      document.head.appendChild(script);
+    }
+  }, []);
+
+  // Initialize / update YouTube player ONLY when activeItem is YouTube (never unmount container across views/minimize!)
+  useEffect(() => {
+    if (!ytReady || !ytMountRef.current) return;
+
+    if (!activeItem || activeItem.provider !== 'youtube') {
+      if (ytPlayerRef.current) {
+        try {
+          ytPlayerRef.current.pauseVideo();
+        } catch {
+          // Ignore
+        }
+      }
+      if (activeItem?.provider === 'spotify') {
+        setIsPlaying(false);
       }
       return;
     }
 
-    if (list.length === 0) {
-      setIsPlaying(false);
-      return;
-    }
+    const loadActiveIntoPlayer = (player: YTPlayerInstance) => {
+      try {
+        player.setVolume(volumeRef.current);
+        if (activeItem.youtubePlaylistId && !activeItem.youtubeVideoId) {
+          player.loadPlaylist({
+            list: activeItem.youtubePlaylistId,
+            listType: 'playlist',
+            index: 0,
+          });
+        } else if (activeItem.youtubeVideoId) {
+          player.loadVideoById(activeItem.youtubeVideoId);
+        }
 
-    if (mode === 'all') {
-      const nextIdx = idx + 1 >= list.length ? 0 : idx + 1;
-      void playTrackInCurrentQueue(nextIdx);
-      return;
-    }
-
-    if (idx + 1 < list.length) {
-      void playTrackInCurrentQueue(idx + 1);
-    } else {
-      setIsPlaying(false);
-    }
-  }, [playTrackInCurrentQueue]);
-
-  const handleStopAndDismissMini = () => {
-    const audio = audioRef.current;
-    if (audio) {
-      audio.pause();
-      audio.removeAttribute('src');
-      audio.load();
-    }
-    setIsPlaying(false);
-    setCurrentTrackIndex(-1);
-    setCurrentTime(0);
-    setDuration(0);
-    setPlaybackStatus('');
-  };
-
-  useEffect(() => {
-    if (!('mediaSession' in navigator) || !currentTrack) return;
-
-    try {
-      navigator.mediaSession.metadata = new MediaMetadata({
-        title: currentTrack.title,
-        artist: currentTrack.artist,
-        album: queueLabel,
-        artwork: currentTrack.artworkUrl
-          ? [{ src: currentTrack.artworkUrl, sizes: '150x150', type: 'image/jpeg' }]
-          : [],
-      });
-      navigator.mediaSession.setActionHandler('play', () => void togglePlayPause());
-      navigator.mediaSession.setActionHandler('pause', () => void togglePlayPause());
-      navigator.mediaSession.setActionHandler('previoustrack', () => handlePrev());
-      navigator.mediaSession.setActionHandler('nexttrack', () => handleNext());
-    } catch {
-      // MediaSession not supported in some webviews
-    }
-  }, [currentTrack, queueLabel, togglePlayPause, handlePrev, handleNext]);
-
-  const handleSeek = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const val = Number(e.target.value);
-    if (audioRef.current && !Number.isNaN(val)) {
-      audioRef.current.currentTime = val;
-      setCurrentTime(val);
-    }
-  };
-
-  const handleCreatePlaylist = (e: React.FormEvent, trackToAdd?: MusicTrack | null) => {
-    e.preventDefault();
-    const cleaned = newPlaylistName.trim().replace(/\s+/g, ' ');
-    if (!cleaned) return;
-
-    const newPlaylist: Playlist = {
-      id: `pl_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-      name: cleaned,
-      tracks: trackToAdd ? [trackToAdd] : [],
-      createdAt: Date.now(),
+        if (playAttemptRef.current) {
+          player.playVideo();
+        }
+      } catch {
+        setStatusNotice('Tekan Putar pada pemutar YouTube untuk memulai pemutaran.');
+      }
     };
 
-    setPlaylists((prev) => [newPlaylist, ...prev]);
-    setSelectedPlaylistId(newPlaylist.id);
-    setNewPlaylistName('');
-    if (trackToAdd) {
-      setAddingTrack(null);
-      showToast(`Playlist "${cleaned}" dibuat & lagu ditambahkan.`);
-    } else {
-      showToast(`Playlist "${cleaned}" berhasil dibuat.`);
-    }
-  };
-
-  const handleAddTrackToPlaylist = (playlistId: string, track: MusicTrack) => {
-    const targetPlaylist = playlists.find((p) => p.id === playlistId);
-    if (!targetPlaylist) return;
-
-    if (targetPlaylist.tracks.some((t) => t.id === track.id)) {
-      showToast(`Lagu sudah ada di "${targetPlaylist.name}".`);
-      setAddingTrack(null);
+    if (ytPlayerRef.current) {
+      loadActiveIntoPlayer(ytPlayerRef.current);
       return;
     }
 
-    const updatedTracks = [...targetPlaylist.tracks, track];
-    setPlaylists((prev) =>
-      prev.map((p) => (p.id === playlistId ? { ...p, tracks: updatedTracks } : p))
-    );
+    const hostNode = document.createElement('div');
+    ytMountRef.current.innerHTML = '';
+    ytMountRef.current.appendChild(hostNode);
 
-    if (queueLabel === `Playlist: ${targetPlaylist.name}`) {
-      setQueue(updatedTracks);
+    const playerVars: Record<string, string | number> = {
+      autoplay: playAttemptRef.current ? 1 : 0,
+      controls: 1,
+      rel: 0,
+      modestbranding: 1,
+      playsinline: 1,
+      origin: window.location.origin,
+    };
+    if (activeItem.youtubePlaylistId) {
+      playerVars.listType = 'playlist';
+      playerVars.list = activeItem.youtubePlaylistId;
     }
 
-    setAddingTrack(null);
-    showToast(`Ditambahkan ke "${targetPlaylist.name}".`);
-  };
-
-  const handleRemoveTrackFromPlaylist = (playlistId: string, trackId: string) => {
-    const targetPlaylist = playlists.find((p) => p.id === playlistId);
-    if (!targetPlaylist) return;
-
-    const updatedTracks = targetPlaylist.tracks.filter((t) => t.id !== trackId);
-    setPlaylists((prev) =>
-      prev.map((p) => (p.id === playlistId ? { ...p, tracks: updatedTracks } : p))
-    );
-    showToast('Lagu dihapus dari playlist.');
-  };
-
-  const handleDeletePlaylist = (playlistId: string) => {
-    const target = playlists.find((p) => p.id === playlistId);
-    setPlaylists((prev) => prev.filter((p) => p.id !== playlistId));
-    setConfirmDeletePlaylistId(null);
-    if (target) {
-      showToast(`Playlist "${target.name}" dihapus.`);
-    }
-  };
-
-  const selectedPlaylist = playlists.find((p) => p.id === selectedPlaylistId) ?? null;
-  const activeCategory =
-    VIRAL_CATEGORIES.find((c) => c.id === activeCategoryId) ?? VIRAL_CATEGORIES[0];
-  const effectiveDuration = duration > 0 ? duration : currentTrack?.duration || 1;
-
-  const renderTrackList = (tracksList: MusicTrack[], listLabel: string) => (
-    <div className="space-y-2">
-      {tracksList.map((track, idx) => {
-        const active = currentTrack?.id === track.id;
-        return (
-          <div
-            key={track.id}
-            className="saas-card p-2.5 flex items-center gap-2.5"
-            style={
-              active
-                ? {
-                    backgroundColor: 'var(--accent-primary-soft)',
-                    borderColor: 'var(--accent-primary-border)',
-                  }
-                : undefined
+    ytPlayerRef.current = new window.YT!.Player(hostNode, {
+      width: '100%',
+      height: '200',
+      videoId: activeItem.youtubeVideoId,
+      playerVars,
+      events: {
+        onReady: (e) => {
+          e.target.setVolume(volumeRef.current);
+          if (playAttemptRef.current) {
+            try {
+              e.target.playVideo();
+            } catch {
+              setStatusNotice('Tekan Putar jika browser menunda autoplay.');
             }
-          >
-            <button
-              type="button"
-              onClick={() => void startQueueAt(tracksList, idx, listLabel)}
-              className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer"
-            >
-              {track.artworkUrl ? (
-                <img
-                  src={track.artworkUrl}
-                  alt={track.title}
-                  loading="lazy"
-                  referrerPolicy="no-referrer"
-                  className="w-10 h-10 rounded-lg border border-white/[0.12] object-cover shrink-0"
-                />
-              ) : (
-                <div className="w-10 h-10 rounded-lg border border-white/[0.12] bg-black/40 flex items-center justify-center shrink-0">
-                  <Disc3 className="w-4 h-4 opacity-70" aria-hidden="true" />
-                </div>
-              )}
-              <div className="min-w-0 flex-1">
-                <p className="text-xs sm:text-sm font-semibold text-white truncate">
-                  {track.title}
-                </p>
-                <p className="text-[11px] truncate" style={{ color: 'var(--ink-muted)' }}>
-                  {track.artist} ·{' '}
-                  <span className="font-mono-num">{formatSec(track.duration)}</span>
-                </p>
-              </div>
-              <span className="shrink-0 p-1.5 text-white/85">
-                {active && isPlaying ? (
-                  <Pause className="w-4 h-4" aria-hidden="true" />
-                ) : (
-                  <Play className="w-4 h-4" aria-hidden="true" />
-                )}
-              </span>
-            </button>
+          }
+          const data = e.target.getVideoData?.();
+          if (data?.title) {
+            setQueue((prev) =>
+              prev.map((item) =>
+                item.id === activeItem.id && item.title.startsWith('Video YouTube')
+                  ? { ...item, title: data.title! }
+                  : item
+              )
+            );
+          }
+        },
+        onStateChange: (e) => {
+          // 1 = PLAYING, 2 = PAUSED, 0 = ENDED
+          if (e.data === 1) {
+            setIsPlaying(true);
+            setStatusNotice('');
+            const data = e.target.getVideoData?.();
+            if (data?.title) {
+              setQueue((prev) =>
+                prev.map((item) =>
+                  item.id === activeIdRef.current && item.title.startsWith('Video YouTube')
+                    ? { ...item, title: data.title! }
+                    : item
+                )
+              );
+            }
+          } else if (e.data === 2) {
+            setIsPlaying(false);
+          } else if (e.data === 0) {
+            const rep = repeatModeRef.current;
+            if (rep === 'one') {
+              e.target.playVideo();
+            } else if (rep === 'all') {
+              if (queueRef.current.length > 1) {
+                handleNext();
+              } else {
+                e.target.playVideo();
+              }
+            } else {
+              const list = queueRef.current;
+              const idx = list.findIndex((i) => i.id === activeIdRef.current);
+              if (idx >= 0 && idx + 1 < list.length) {
+                handleNext();
+              } else {
+                setIsPlaying(false);
+              }
+            }
+          }
+        },
+        onError: () => {
+          setIsPlaying(false);
+          setStatusNotice(
+            'Video YouTube ini membatasi pemutaran embed atau URL tidak tersedia. Coba link YouTube lain atau buka langsung.'
+          );
+        },
+      },
+    });
+  }, [activeItem, handleNext, ytReady]);
 
-            <button
-              type="button"
-              onClick={() => setAddingTrack(track)}
-              title="Tambahkan ke Playlist"
-              aria-label={`Tambahkan ${track.title} ke playlist`}
-              className="saas-btn saas-btn-ghost p-2 shrink-0"
-            >
-              <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-            </button>
-          </div>
-        );
-      })}
-    </div>
-  );
+  useEffect(() => {
+    if (ytPlayerRef.current) {
+      try {
+        ytPlayerRef.current.setVolume(volume);
+      } catch {
+        // Ignore
+      }
+    }
+  }, [volume]);
+
+  const toggleYouTubePlay = () => {
+    if (!activeItem) {
+      if (queue.length > 0) {
+        playAttemptRef.current = true;
+        setActiveId(queue[0].id);
+      }
+      return;
+    }
+    if (activeItem.provider !== 'youtube' || !ytPlayerRef.current) return;
+
+    try {
+      const state = ytPlayerRef.current.getPlayerState();
+      if (state === 1) {
+        ytPlayerRef.current.pauseVideo();
+        setIsPlaying(false);
+      } else {
+        playAttemptRef.current = true;
+        ytPlayerRef.current.playVideo();
+      }
+    } catch {
+      setStatusNotice('Gunakan tombol putar pada frame video di dalam panel musik.');
+    }
+  };
+
+  const handleAddAndPlayUrl = (e: React.FormEvent) => {
+    e.preventDefault();
+    const parsed = parseMusicUrl(urlInput, titleInput);
+    if (!parsed) {
+      setUrlError(
+        'Tempel tautan valid dari YouTube (watch, youtu.be, playlist) atau Spotify (track, playlist, album).'
+      );
+      return;
+    }
+    setUrlError('');
+    setStatusNotice('');
+    setQueue((prev) => [parsed, ...prev]);
+    playAttemptRef.current = true;
+    setActiveId(parsed.id);
+    setUrlInput('');
+    setTitleInput('');
+  };
+
+  const handleRemoveFromQueue = (id: string) => {
+    setQueue((prev) => prev.filter((item) => item.id !== id));
+    if (activeId === id) {
+      setActiveId(null);
+      setIsPlaying(false);
+      try {
+        ytPlayerRef.current?.stopVideo();
+      } catch {
+        // Ignore
+      }
+    }
+  };
+
+  const handleStopAndDismiss = () => {
+    try {
+      ytPlayerRef.current?.stopVideo();
+    } catch {
+      // Ignore
+    }
+    setIsPlaying(false);
+    setActiveId(null);
+    setStatusNotice('');
+  };
 
   return (
     <>
-      <audio
-        ref={audioRef}
-        preload="metadata"
-        loop={repeatMode === 'one'}
-        onTimeUpdate={() => {
-          if (audioRef.current) setCurrentTime(audioRef.current.currentTime);
-        }}
-        onLoadedMetadata={() => {
-          if (
-            audioRef.current &&
-            Number.isFinite(audioRef.current.duration) &&
-            audioRef.current.duration > 0
-          ) {
-            setDuration(audioRef.current.duration);
-          }
-        }}
-        onPlay={() => setIsPlaying(true)}
-        onPause={() => setIsPlaying(false)}
-        onEnded={handleTrackEnded}
-        onError={() => {
-          setIsPlaying(false);
-          setPlaybackStatus('Lagu ini gagal dimuat. Coba pilih lagu lain.');
-        }}
-      />
-
-      {/* Persistent Small Floating Music Button when collapsed & no active track */}
-      {!isOpen && !currentTrack && (
+      {/* Minimized Floating Icon / Compact Bar */}
+      {!isOpen && !activeItem && (
         <button
           type="button"
           onClick={onOpen}
-          aria-label="Buka pemutar musik floating"
-          className="fixed bottom-4 right-4 z-40 saas-btn saas-card-elevated px-3.5 py-2.5 flex items-center gap-2 text-xs font-semibold text-white"
+          aria-label="Buka pemutar musik belajar"
+          className="fixed bottom-4 right-4 z-40 saas-btn saas-card-elevated px-3.5 py-2.5 flex items-center gap-2 text-xs font-semibold text-white shadow-lg"
         >
           <Music className="w-4 h-4" style={{ color: '#8197ff' }} aria-hidden="true" />
           <span>Musik</span>
         </button>
       )}
 
-      {/* Lightweight Floating Mini Player when minimized and a track is loaded */}
-      {!isOpen && currentTrack && (
+      {!isOpen && activeItem && (
         <div
-          className="fixed bottom-3 left-3 right-3 sm:left-auto sm:right-5 sm:bottom-5 sm:w-[360px] z-40 saas-card-elevated p-2.5 flex items-center gap-2.5"
+          className="fixed bottom-3 left-3 right-3 sm:left-auto sm:right-5 sm:bottom-5 sm:w-[340px] z-40 saas-card-elevated p-2.5 flex items-center gap-2.5 shadow-xl"
           role="region"
-          aria-label="Mini player musik"
+          aria-label="Pemutar musik mini"
         >
           <button
             type="button"
             onClick={onOpen}
             className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer"
-            title="Buka pemutar musik"
+            title="Buka panel pemutar musik"
           >
-            {currentTrack.artworkUrl ? (
-              <img
-                src={currentTrack.artworkUrl}
-                alt={currentTrack.title}
-                referrerPolicy="no-referrer"
-                className="w-10 h-10 rounded-lg border border-white/[0.12] object-cover shrink-0"
-              />
-            ) : (
-              <div className="w-10 h-10 rounded-lg border border-white/[0.12] bg-black/40 flex items-center justify-center shrink-0">
-                <Disc3 className="w-4 h-4 opacity-75" aria-hidden="true" />
-              </div>
-            )}
-
+            <div
+              className="w-9 h-9 rounded-lg border border-[#292929] bg-[#1c1c1c] flex items-center justify-center shrink-0"
+              style={{ color: activeItem.provider === 'spotify' ? '#34d399' : '#8197ff' }}
+            >
+              <Music className="w-4 h-4" aria-hidden="true" />
+            </div>
             <div className="min-w-0 flex-1">
-              <p className="text-xs font-semibold text-white truncate">{currentTrack.title}</p>
+              <p className="text-xs font-semibold text-white truncate">{activeItem.title}</p>
               <p className="text-[11px] truncate" style={{ color: 'var(--ink-muted)' }}>
-                {currentTrack.artist} ·{' '}
+                {activeItem.provider === 'youtube' ? 'YouTube Embed' : 'Spotify Embed'} ·{' '}
                 {repeatMode === 'one'
                   ? 'Repeat One'
                   : repeatMode === 'all'
@@ -750,31 +585,33 @@ export const MusicPlayer: React.FC<MusicPlayerProps> = ({
             </div>
           </button>
 
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={togglePlayPause}
-              aria-label={isPlaying ? 'Jeda lagu' : 'Putar lagu'}
-              className="saas-btn saas-btn-primary p-2"
-            >
-              {isPlaying ? (
-                <Pause className="w-3.5 h-3.5" aria-hidden="true" />
-              ) : (
-                <Play className="w-3.5 h-3.5" aria-hidden="true" />
-              )}
-            </button>
+          <div className="flex items-center gap-1 shrink-0">
+            {activeItem.provider === 'youtube' && (
+              <button
+                type="button"
+                onClick={toggleYouTubePlay}
+                aria-label={isPlaying ? 'Jeda' : 'Putar'}
+                className="saas-btn saas-btn-primary p-2"
+              >
+                {isPlaying ? (
+                  <Pause className="w-3.5 h-3.5" aria-hidden="true" />
+                ) : (
+                  <Play className="w-3.5 h-3.5" aria-hidden="true" />
+                )}
+              </button>
+            )}
             <button
               type="button"
               onClick={handleNext}
-              aria-label="Lagu berikutnya"
+              aria-label="Berikutnya"
               className="saas-btn saas-btn-ghost p-2"
             >
               <SkipForward className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
             <button
               type="button"
-              onClick={handleStopAndDismissMini}
-              aria-label="Hentikan dan tutup mini player"
+              onClick={handleStopAndDismiss}
+              aria-label="Hentikan pemutar"
               className="saas-btn saas-btn-ghost p-2"
             >
               <X className="w-3.5 h-3.5" aria-hidden="true" />
@@ -783,107 +620,151 @@ export const MusicPlayer: React.FC<MusicPlayerProps> = ({
         </div>
       )}
 
-      {/* Expanded Floating Music Modal */}
-      {isOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 backdrop-blur-sm"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="music-player-title"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) onClose();
-          }}
-        >
-          <div className="saas-card-elevated w-full sm:max-w-xl h-[90dvh] sm:h-auto sm:max-h-[88vh] flex flex-col overflow-hidden rounded-b-none sm:rounded-2xl">
-            {/* Header */}
-            <div className="px-4 py-3 border-b border-white/[0.08] flex items-center justify-between gap-3 shrink-0">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <Music className="w-5 h-5 shrink-0" style={{ color: '#8197ff' }} aria-hidden="true" />
-                <div className="min-w-0">
-                  <h2
-                    id="music-player-title"
-                    className="font-display text-base sm:text-lg font-bold text-white truncate"
-                  >
-                    Pemutar Musik Belajar
-                  </h2>
-                  <p className="text-[11px] truncate" style={{ color: 'var(--ink-muted)' }}>
-                    Lagu Penuh · Viral TikTok · Bebas Iklan (Audius)
-                  </p>
-                </div>
+      {/* Persistent Player Shell (NEVER unmounts iframes on minimize/navigation!) */}
+      <div
+        className={
+          isOpen
+            ? 'fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80'
+            : 'fixed -left-[9999px] top-0 w-[320px] h-[240px] opacity-0 pointer-events-none overflow-hidden'
+        }
+        role={isOpen ? 'dialog' : undefined}
+        aria-modal={isOpen ? 'true' : undefined}
+        aria-labelledby="music-player-title"
+        onClick={(e) => {
+          if (isOpen && e.target === e.currentTarget) onClose();
+        }}
+      >
+        <div className="saas-card-elevated w-full sm:max-w-xl h-[90dvh] sm:h-auto sm:max-h-[88vh] flex flex-col overflow-hidden rounded-b-none rounded-t-3xl sm:rounded-3xl">
+          {/* Header */}
+          <div className="px-4 py-3 border-b border-[var(--border-subtle)] flex items-center justify-between gap-3 shrink-0">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Music className="w-4.5 h-4.5 shrink-0" style={{ color: '#8197ff' }} aria-hidden="true" />
+              <div className="min-w-0">
+                <h2
+                  id="music-player-title"
+                  className="font-display text-sm sm:text-base font-bold text-white truncate"
+                >
+                  Pemutar Musik Belajar
+                </h2>
+                <p className="text-[11px] truncate" style={{ color: 'var(--ink-muted)' }}>
+                  Embed Resmi YouTube &amp; Spotify · Tetap aktif saat berpindah halaman
+                </p>
               </div>
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Tutup atau perkecil pemutar musik"
-                className="saas-btn saas-btn-ghost px-2.5 py-1.5 text-xs font-semibold flex items-center gap-1 shrink-0"
-              >
-                <ChevronDown className="w-4 h-4" aria-hidden="true" />
-                <span>Tutup</span>
-              </button>
             </div>
 
-            {/* Now Playing Bar */}
-            <div className="p-3.5 sm:p-4 border-b border-white/[0.08] bg-black/30 space-y-2.5 shrink-0">
-              <div className="flex items-center gap-3">
-                {currentTrack?.artworkUrl ? (
-                  <img
-                    src={currentTrack.artworkUrl}
-                    alt={currentTrack.title}
-                    referrerPolicy="no-referrer"
-                    className="w-12 h-12 rounded-xl border border-white/[0.12] object-cover shrink-0"
-                  />
-                ) : (
-                  <div className="w-12 h-12 rounded-xl border border-white/[0.12] bg-white/[0.04] flex items-center justify-center shrink-0">
-                    <Disc3 className="w-5 h-5 opacity-70" aria-hidden="true" />
-                  </div>
-                )}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Perkecil pemutar musik"
+              className="saas-btn saas-btn-ghost px-2.5 py-1.5 text-xs font-semibold flex items-center gap-1 shrink-0"
+            >
+              <ChevronDown className="w-4 h-4" aria-hidden="true" />
+              <span>Perkecil</span>
+            </button>
+          </div>
 
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span
-                      className="text-[10px] font-semibold uppercase tracking-wider truncate"
-                      style={{ color: '#8197ff' }}
-                    >
-                      {currentTrack ? queueLabel : 'Siap Diputar'}
-                    </span>
-                    {currentTrack && (
-                      <span
-                        className="text-[10px] font-mono-num shrink-0"
-                        style={{ color: 'var(--ink-muted)' }}
-                      >
-                        {currentTrackIndex + 1}/{queue.length}
-                      </span>
-                    )}
-                  </div>
-                  <p className="font-semibold text-sm text-white truncate">
-                    {currentTrack ? currentTrack.title : 'Belum ada lagu diputar'}
-                  </p>
-                  <p className="text-xs truncate" style={{ color: 'var(--ink-muted)' }}>
-                    {currentTrack
-                      ? currentTrack.artist
-                      : 'Pilih lagu viral TikTok, cari judul lagu, atau putar playlist'}
+          <div className="p-4 overflow-y-auto space-y-4 flex-1">
+            {/* URL Input Form */}
+            <form onSubmit={handleAddAndPlayUrl} className="saas-card p-3.5 space-y-2.5" style={{ backgroundColor: 'var(--bg-secondary)' }}>
+              <label htmlFor="media-url-input" className="block text-xs font-semibold text-white">
+                Tempel Link Lagu atau Playlist (YouTube / Spotify)
+              </label>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <div className="relative flex-1">
+                  <Link2
+                    className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 opacity-55 pointer-events-none"
+                    aria-hidden="true"
+                  />
+                  <input
+                    id="media-url-input"
+                    type="url"
+                    value={urlInput}
+                    onChange={(e) => {
+                      setUrlInput(e.target.value);
+                      if (urlError) setUrlError('');
+                    }}
+                    placeholder="https://www.youtube.com/watch?v=... atau open.spotify.com/..."
+                    className="saas-input w-full pl-8 pr-3 py-2 text-xs font-medium"
+                  />
+                </div>
+                <input
+                  type="text"
+                  maxLength={50}
+                  value={titleInput}
+                  onChange={(e) => setTitleInput(e.target.value)}
+                  placeholder="Label opsional..."
+                  className="saas-input sm:w-36 px-3 py-2 text-xs font-medium"
+                />
+                <button
+                  type="submit"
+                  className="saas-btn saas-btn-primary px-3.5 py-2 text-xs font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
+                >
+                  <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Putar</span>
+                </button>
+              </div>
+              {urlError && (
+                <p
+                  role="alert"
+                  className="text-[11px] font-medium"
+                  style={{ color: 'var(--err-ink)' }}
+                >
+                  {urlError}
+                </p>
+              )}
+            </form>
+
+            {/* Persistent Official Embed Container */}
+            <div className="rounded-2xl overflow-hidden border border-[var(--border-subtle)] bg-[var(--bg-input)]">
+              {/* YouTube Container (kept mounted) */}
+              <div
+                className={
+                  activeItem?.provider === 'youtube' ? 'block w-full min-h-[200px]' : 'hidden'
+                }
+              >
+                <div ref={ytMountRef} className="w-full min-h-[200px]" />
+              </div>
+
+              {/* Spotify Official Embed IFrame */}
+              {activeItem?.provider === 'spotify' && activeItem.spotifyEmbedUrl && (
+                <iframe
+                  title={activeItem.title}
+                  src={activeItem.spotifyEmbedUrl}
+                  width="100%"
+                  height={activeItem.kind === 'track' ? 152 : 352}
+                  allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                  loading="lazy"
+                  className="border-0 block w-full"
+                />
+              )}
+
+              {!activeItem && (
+                <div className="p-6 text-center space-y-2">
+                  <p className="text-xs font-semibold text-white">Belum Ada Media Aktif</p>
+                  <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+                    Pilih lagu dari daftar tersimpan di bawah atau tempel link YouTube / Spotify di
+                    atas.
                   </p>
                 </div>
-              </div>
+              )}
+            </div>
 
-              {/* Scrubber */}
-              <div className="flex items-center gap-2 text-[11px] font-mono-num" style={{ color: 'var(--ink-muted)' }}>
-                <span className="w-10 text-right">{formatSec(currentTime)}</span>
-                <input
-                  type="range"
-                  min={0}
-                  max={effectiveDuration}
-                  step={0.5}
-                  value={Math.min(currentTime, effectiveDuration)}
-                  onChange={handleSeek}
-                  disabled={!currentTrack}
-                  aria-label="Progres lagu"
-                  className="flex-1 accent-[#4f6ef7] cursor-pointer"
-                />
-                <span className="w-10">{formatSec(effectiveDuration)}</span>
-              </div>
+            {statusNotice && (
+              <p
+                role="status"
+                className="text-[11px] font-medium px-3 py-2 rounded-lg border"
+                style={{
+                  backgroundColor: 'var(--accent-amber-soft)',
+                  borderColor: 'var(--accent-amber-border)',
+                  color: '#fcd34d',
+                }}
+              >
+                {statusNotice}
+              </p>
+            )}
 
-              {/* Controls & Volume */}
+            {/* Playback Controls */}
+            <div className="saas-card p-3.5 space-y-3" style={{ backgroundColor: 'var(--bg-secondary)' }}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5">
                   <button
@@ -895,27 +776,38 @@ export const MusicPlayer: React.FC<MusicPlayerProps> = ({
                   >
                     <SkipBack className="w-4 h-4" aria-hidden="true" />
                   </button>
+
                   <button
                     type="button"
-                    onClick={togglePlayPause}
-                    disabled={
-                      queue.length === 0 && viralTracks.length === 0 && searchResults.length === 0
+                    onClick={() => {
+                      if (!activeItem && queue.length > 0) {
+                        playAttemptRef.current = true;
+                        setActiveId(queue[0].id);
+                      } else if (activeItem?.provider === 'youtube') {
+                        toggleYouTubePlay();
+                      }
+                    }}
+                    disabled={queue.length === 0 || activeItem?.provider === 'spotify'}
+                    title={
+                      activeItem?.provider === 'spotify'
+                        ? 'Gunakan tombol putar pada widget Spotify di atas'
+                        : 'Putar / Jeda'
                     }
-                    aria-label={isPlaying ? 'Jeda lagu' : 'Putar lagu'}
-                    className="saas-btn saas-btn-primary px-3.5 py-2 font-semibold text-xs flex items-center gap-1.5"
+                    className="saas-btn saas-btn-primary px-3.5 py-2 text-xs font-semibold flex items-center gap-1.5"
                   >
                     {isPlaying ? (
                       <>
-                        <Pause className="w-4 h-4" aria-hidden="true" />
+                        <Pause className="w-3.5 h-3.5" aria-hidden="true" />
                         <span>Jeda</span>
                       </>
                     ) : (
                       <>
-                        <Play className="w-4 h-4" aria-hidden="true" />
+                        <Play className="w-3.5 h-3.5" aria-hidden="true" />
                         <span>Putar</span>
                       </>
                     )}
                   </button>
+
                   <button
                     type="button"
                     onClick={handleNext}
@@ -927,25 +819,29 @@ export const MusicPlayer: React.FC<MusicPlayerProps> = ({
                   </button>
                 </div>
 
-                <div className="flex items-center gap-1.5">
+                {/* Volume Control (YouTube API) */}
+                <div className="flex items-center gap-2">
                   <Volume2 className="w-4 h-4 opacity-70" aria-hidden="true" />
                   <input
                     type="range"
                     min={0}
-                    max={1}
-                    step={0.05}
+                    max={100}
+                    step={5}
                     value={volume}
                     onChange={(e) => setVolume(Number(e.target.value))}
-                    aria-label="Volume musik"
-                    className="w-20 accent-[#4f6ef7] cursor-pointer"
+                    aria-label="Volume pemutar"
+                    className="w-24 accent-[#4f6ef7] cursor-pointer"
                   />
+                  <span className="font-mono-num text-[11px] w-8 text-right" style={{ color: 'var(--ink-muted)' }}>
+                    {volume}%
+                  </span>
                 </div>
               </div>
 
-              {/* Repeat Mode Selector */}
-              <div className="flex items-center justify-between gap-2 pt-0.5">
+              {/* Repeat Mode */}
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--border-subtle)]">
                 <span className="text-[11px] font-medium" style={{ color: 'var(--ink-muted)' }}>
-                  Mode Putar Ulang:
+                  Mode Repeat:
                 </span>
                 <div className="flex items-center gap-1.5" role="group" aria-label="Mode repeat">
                   <button
@@ -965,7 +861,7 @@ export const MusicPlayer: React.FC<MusicPlayerProps> = ({
                     }`}
                   >
                     <Repeat className="w-3 h-3" aria-hidden="true" />
-                    <span>Repeat All</span>
+                    <span>All</span>
                   </button>
                   <button
                     type="button"
@@ -975,488 +871,98 @@ export const MusicPlayer: React.FC<MusicPlayerProps> = ({
                     }`}
                   >
                     <Repeat1 className="w-3 h-3" aria-hidden="true" />
-                    <span>Repeat One</span>
+                    <span>One</span>
                   </button>
                 </div>
               </div>
+            </div>
 
-              {playbackStatus && (
-                <p
-                  role="status"
-                  className="text-[11px] font-medium px-2.5 py-1.5 rounded-lg border"
-                  style={{
-                    backgroundColor: 'var(--err-bg)',
-                    color: 'var(--err-ink)',
-                    borderColor: 'var(--err-border)',
-                  }}
-                >
-                  {playbackStatus}
+            {/* Saved Links Queue */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-semibold text-white flex items-center gap-1.5">
+                  <ListMusic className="w-3.5 h-3.5" style={{ color: '#8197ff' }} aria-hidden="true" />
+                  <span>Daftar Tautan Tersimpan ({queue.length})</span>
                 </p>
+                {activeIndex >= 0 && (
+                  <span className="text-[11px] font-mono-num" style={{ color: 'var(--ink-dim)' }}>
+                    Item {activeIndex + 1}/{queue.length}
+                  </span>
+                )}
+              </div>
+
+              {queue.length === 0 ? (
+                <p className="text-xs py-2" style={{ color: 'var(--ink-dim)' }}>
+                  Daftar kosong. Tempel link lagu atau playlist YouTube/Spotify di atas.
+                </p>
+              ) : (
+                <div className="space-y-1.5">
+                  {queue.map((item) => {
+                    const isCurrent = item.id === activeId;
+                    return (
+                      <div
+                        key={item.id}
+                        className="saas-card p-2.5 flex items-center justify-between gap-2"
+                        style={
+                          isCurrent
+                            ? {
+                                backgroundColor: 'var(--accent-primary-soft)',
+                                borderColor: 'var(--accent-primary-border)',
+                              }
+                            : undefined
+                        }
+                      >
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playAttemptRef.current = true;
+                            setActiveId(item.id);
+                            setStatusNotice('');
+                          }}
+                          className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer"
+                        >
+                          <span
+                            className="font-mono-num text-[10px] font-semibold px-2 py-0.5 rounded-lg border border-[var(--border-subtle)] shrink-0"
+                            style={{
+                              color: item.provider === 'spotify' ? '#34d399' : '#fca5a5',
+                              backgroundColor: 'var(--bg-input)',
+                            }}
+                          >
+                            {item.provider === 'spotify' ? 'SPOTIFY' : 'YT'}
+                          </span>
+                          <span className="text-xs font-medium text-white truncate">
+                            {item.title}
+                          </span>
+                        </button>
+
+                        <div className="flex items-center gap-1 shrink-0">
+                          <a
+                            href={item.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            aria-label={`Buka ${item.title} di sumber asli`}
+                            className="saas-btn saas-btn-ghost p-1.5"
+                          >
+                            <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveFromQueue(item.id)}
+                            aria-label={`Hapus ${item.title}`}
+                            className="saas-btn saas-btn-ghost p-1.5"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               )}
             </div>
-
-            {/* 3 Tabs */}
-            <div
-              className="px-4 py-2.5 border-b border-white/[0.08] flex items-center gap-1.5 shrink-0"
-              role="tablist"
-              aria-label="Menu musik"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === 'viral'}
-                onClick={() => setActiveTab('viral')}
-                className={`saas-btn flex-1 py-2 text-[11px] sm:text-xs font-semibold flex items-center justify-center gap-1 whitespace-nowrap ${
-                  activeTab === 'viral' ? 'saas-btn-primary' : 'saas-btn-ghost'
-                }`}
-              >
-                <Flame className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>Viral TikTok</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === 'search'}
-                onClick={() => setActiveTab('search')}
-                className={`saas-btn flex-1 py-2 text-[11px] sm:text-xs font-semibold flex items-center justify-center gap-1 whitespace-nowrap ${
-                  activeTab === 'search' ? 'saas-btn-primary' : 'saas-btn-ghost'
-                }`}
-              >
-                <Search className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>Cari Lagu</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === 'playlists'}
-                onClick={() => setActiveTab('playlists')}
-                className={`saas-btn flex-1 py-2 text-[11px] sm:text-xs font-semibold flex items-center justify-center gap-1 whitespace-nowrap ${
-                  activeTab === 'playlists' ? 'saas-btn-primary' : 'saas-btn-ghost'
-                }`}
-              >
-                <ListMusic className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>Playlist ({playlists.length})</span>
-              </button>
-            </div>
-
-            {/* Toast feedback */}
-            {toastMsg && (
-              <div
-                role="status"
-                className="mx-4 mt-2.5 px-3 py-1.5 rounded-lg border text-[11px] font-medium shrink-0"
-                style={{
-                  backgroundColor: 'var(--ok-bg)',
-                  color: 'var(--ok-ink)',
-                  borderColor: 'var(--ok-border)',
-                }}
-              >
-                {toastMsg}
-              </div>
-            )}
-
-            {/* Quick Playlist Picker Modal Sheet */}
-            {addingTrack && (
-              <div className="mx-4 mt-3 p-3.5 rounded-xl border border-white/[0.14] bg-black/40 space-y-2.5 shrink-0">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-xs font-semibold text-white truncate">
-                    Tambah ke Playlist: {addingTrack.title}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setAddingTrack(null)}
-                    aria-label="Batal tambah ke playlist"
-                    className="p-1 hover:opacity-75 cursor-pointer"
-                  >
-                    <X className="w-4 h-4" aria-hidden="true" />
-                  </button>
-                </div>
-
-                {playlists.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {playlists.map((pl) => (
-                      <button
-                        key={pl.id}
-                        type="button"
-                        onClick={() => handleAddTrackToPlaylist(pl.id, addingTrack)}
-                        className="saas-btn saas-btn-ghost px-2.5 py-1.5 text-[11px] font-semibold flex items-center gap-1"
-                      >
-                        <Plus className="w-3 h-3" aria-hidden="true" />
-                        <span>
-                          {pl.name} ({pl.tracks.length})
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-
-                <form onSubmit={(e) => handleCreatePlaylist(e, addingTrack)} className="flex gap-2">
-                  <input
-                    type="text"
-                    maxLength={40}
-                    value={newPlaylistName}
-                    onChange={(e) => setNewPlaylistName(e.target.value)}
-                    placeholder="Atau buat playlist baru..."
-                    className="saas-input flex-1 px-3 py-1.5 text-xs font-medium"
-                  />
-                  <button
-                    type="submit"
-                    className="saas-btn saas-btn-primary px-3 py-1.5 text-xs font-semibold shrink-0"
-                  >
-                    Buat &amp; Tambah
-                  </button>
-                </form>
-              </div>
-            )}
-
-            {/* Tab 1: Viral TikTok */}
-            {activeTab === 'viral' && (
-              <div className="flex flex-col flex-1 min-h-0">
-                <div className="px-4 py-2.5 border-b border-white/[0.08] space-y-2 shrink-0">
-                  <div className="flex flex-wrap gap-1.5">
-                    {VIRAL_CATEGORIES.map((cat) => {
-                      const active = cat.id === activeCategoryId;
-                      return (
-                        <button
-                          key={cat.id}
-                          type="button"
-                          onClick={() => void loadCategory(cat.id)}
-                          className={`saas-btn px-2.5 py-1 text-[11px] font-semibold ${
-                            active ? 'saas-btn-primary' : 'saas-btn-ghost'
-                          }`}
-                        >
-                          {cat.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <div className="flex items-center justify-between gap-2 text-[11px]">
-                    <span style={{ color: 'var(--ink-muted)' }}>
-                      {isLoadingViral
-                        ? 'Memuat daftar lagu...'
-                        : `${viralTracks.length} lagu penuh siap diputar`}
-                    </span>
-                    {viralTracks.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => void startQueueAt(viralTracks, 0, activeCategory.label)}
-                        className="font-semibold hover:underline cursor-pointer"
-                        style={{ color: '#8197ff' }}
-                      >
-                        Putar Semua
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                <div className="p-4 overflow-y-auto flex-1 space-y-3">
-                  {viralError && (
-                    <p
-                      role="alert"
-                      className="text-xs font-medium p-3 rounded-xl border"
-                      style={{
-                        backgroundColor: 'var(--err-bg)',
-                        color: 'var(--err-ink)',
-                        borderColor: 'var(--err-border)',
-                      }}
-                    >
-                      {viralError}
-                    </p>
-                  )}
-
-                  {isLoadingViral ? (
-                    <p className="text-xs text-center py-6" style={{ color: 'var(--ink-muted)' }}>
-                      Memuat lagu viral &amp; trending...
-                    </p>
-                  ) : (
-                    renderTrackList(viralTracks, activeCategory.label)
-                  )}
-                </div>
-              </div>
-            )}
-
-            {/* Tab 2: Search */}
-            {activeTab === 'search' && (
-              <div className="flex flex-col flex-1 min-h-0">
-                <div className="px-4 py-3 space-y-2.5 border-b border-white/[0.08] shrink-0">
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      void searchSongs(searchQuery);
-                    }}
-                    className="flex gap-2"
-                  >
-                    <div className="relative flex-1">
-                      <Search
-                        className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 opacity-55 pointer-events-none"
-                        aria-hidden="true"
-                      />
-                      <input
-                        type="search"
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        placeholder="Cari lagu viral TikTok, artis, remix, atau genre..."
-                        aria-label="Cari lagu"
-                        className="saas-input w-full pl-9 pr-3 py-2 text-xs sm:text-sm font-medium"
-                      />
-                    </div>
-                    <button
-                      type="submit"
-                      disabled={isSearching}
-                      className="saas-btn saas-btn-primary px-4 py-2 text-xs font-semibold whitespace-nowrap shrink-0"
-                    >
-                      {isSearching ? 'Mencari...' : 'Cari'}
-                    </button>
-                  </form>
-
-                  <div className="flex flex-wrap gap-1.5">
-                    {QUICK_QUERIES.map((q) => (
-                      <button
-                        key={q}
-                        type="button"
-                        onClick={() => {
-                          setSearchQuery(q);
-                          void searchSongs(q);
-                        }}
-                        className="saas-btn saas-btn-ghost px-2.5 py-1 text-[11px] font-medium"
-                      >
-                        {q}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="p-4 overflow-y-auto space-y-3 flex-1">
-                  {searchError && (
-                    <p
-                      role="alert"
-                      className="text-xs font-medium p-3 rounded-xl border"
-                      style={{
-                        backgroundColor: 'var(--err-bg)',
-                        color: 'var(--err-ink)',
-                        borderColor: 'var(--err-border)',
-                      }}
-                    >
-                      {searchError}
-                    </p>
-                  )}
-
-                  {isSearching ? (
-                    <p className="text-xs text-center py-6" style={{ color: 'var(--ink-muted)' }}>
-                      Mencari lagu penuh...
-                    </p>
-                  ) : (
-                    renderTrackList(searchResults, `Pencarian: ${searchQuery}`)
-                  )}
-
-                  <p className="text-[11px] leading-relaxed pt-2" style={{ color: 'var(--ink-dim)' }}>
-                    Pemutaran penuh bebas iklan memakai katalog resmi Audius (remix, viral TikTok,
-                    indie, lofi, dan rilisan terbuka).
-                  </p>
-                </div>
-              </div>
-            )}
-
-            {/* Tab 3: Playlists */}
-            {activeTab === 'playlists' && (
-              <div className="flex flex-col flex-1 min-h-0 p-4 overflow-y-auto space-y-4">
-                <form onSubmit={(e) => handleCreatePlaylist(e)} className="flex gap-2 shrink-0">
-                  <input
-                    type="text"
-                    maxLength={40}
-                    value={newPlaylistName}
-                    onChange={(e) => setNewPlaylistName(e.target.value)}
-                    placeholder="Nama playlist baru (mis. Viral Belajar)"
-                    aria-label="Nama playlist baru"
-                    className="saas-input flex-1 px-3 py-2 text-xs sm:text-sm font-medium"
-                  />
-                  <button
-                    type="submit"
-                    className="saas-btn saas-btn-primary px-3.5 py-2 text-xs font-semibold flex items-center gap-1 shrink-0"
-                  >
-                    <Plus className="w-4 h-4" aria-hidden="true" />
-                    <span>Buat</span>
-                  </button>
-                </form>
-
-                {playlists.length === 0 ? (
-                  <div className="saas-card p-6 text-center space-y-2">
-                    <p className="font-display text-base font-bold text-white">Belum Ada Playlist</p>
-                    <p className="text-xs" style={{ color: 'var(--ink-muted)' }}>
-                      Buat playlist baru di atas, lalu tekan tombol <strong>+</strong> pada lagu di
-                      tab <strong>Viral TikTok</strong> atau <strong>Cari Lagu</strong>.
-                    </p>
-                  </div>
-                ) : (
-                  <>
-                    <div className="flex flex-wrap gap-2">
-                      {playlists.map((pl) => {
-                        const isSel = pl.id === selectedPlaylistId;
-                        return (
-                          <button
-                            key={pl.id}
-                            type="button"
-                            onClick={() => {
-                              setSelectedPlaylistId(pl.id);
-                              setConfirmDeletePlaylistId(null);
-                            }}
-                            className={`saas-btn px-3 py-1.5 text-xs font-semibold ${
-                              isSel ? 'saas-btn-primary' : 'saas-btn-ghost'
-                            }`}
-                          >
-                            {pl.name} ({pl.tracks.length})
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    {selectedPlaylist && (
-                      <div className="space-y-3">
-                        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/[0.08]">
-                          <div className="min-w-0">
-                            <h3 className="font-display text-base font-bold text-white truncate">
-                              {selectedPlaylist.name}
-                            </h3>
-                            <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-                              {selectedPlaylist.tracks.length} lagu tersimpan
-                            </p>
-                          </div>
-
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              disabled={selectedPlaylist.tracks.length === 0}
-                              onClick={() =>
-                                void startQueueAt(
-                                  selectedPlaylist.tracks,
-                                  0,
-                                  `Playlist: ${selectedPlaylist.name}`
-                                )
-                              }
-                              className="saas-btn saas-btn-primary px-3 py-1.5 text-xs font-semibold flex items-center gap-1.5"
-                            >
-                              <Play className="w-3.5 h-3.5" aria-hidden="true" />
-                              <span>Putar Semua</span>
-                            </button>
-
-                            {confirmDeletePlaylistId === selectedPlaylist.id ? (
-                              <button
-                                type="button"
-                                onClick={() => handleDeletePlaylist(selectedPlaylist.id)}
-                                className="saas-btn px-3 py-1.5 text-xs font-semibold"
-                                style={{
-                                  backgroundColor: 'var(--err-bg)',
-                                  color: 'var(--err-ink)',
-                                  borderColor: 'var(--err-border)',
-                                }}
-                              >
-                                Yakin Hapus?
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => setConfirmDeletePlaylistId(selectedPlaylist.id)}
-                                aria-label={`Hapus playlist ${selectedPlaylist.name}`}
-                                className="saas-btn p-1.5"
-                                style={{
-                                  backgroundColor: 'var(--err-bg)',
-                                  color: 'var(--err-ink)',
-                                  borderColor: 'var(--err-border)',
-                                }}
-                              >
-                                <Trash2 className="w-4 h-4" aria-hidden="true" />
-                              </button>
-                            )}
-                          </div>
-                        </div>
-
-                        {selectedPlaylist.tracks.length === 0 ? (
-                          <p
-                            className="text-xs py-4 text-center"
-                            style={{ color: 'var(--ink-muted)' }}
-                          >
-                            Playlist ini masih kosong. Tambahkan lagu dari tab Viral TikTok atau
-                            Cari Lagu.
-                          </p>
-                        ) : (
-                          <div className="space-y-2">
-                            {selectedPlaylist.tracks.map((track, idx) => {
-                              const active =
-                                currentTrack?.id === track.id &&
-                                queueLabel === `Playlist: ${selectedPlaylist.name}`;
-                              return (
-                                <div
-                                  key={track.id}
-                                  className="saas-card p-2.5 flex items-center gap-2.5"
-                                  style={
-                                    active
-                                      ? {
-                                          backgroundColor: 'var(--accent-primary-soft)',
-                                          borderColor: 'var(--accent-primary-border)',
-                                        }
-                                      : undefined
-                                  }
-                                >
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      void startQueueAt(
-                                        selectedPlaylist.tracks,
-                                        idx,
-                                        `Playlist: ${selectedPlaylist.name}`
-                                      )
-                                    }
-                                    className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer"
-                                  >
-                                    <span className="w-6 text-center text-xs font-mono-num font-bold opacity-70 shrink-0">
-                                      {idx + 1}
-                                    </span>
-                                    <div className="min-w-0 flex-1">
-                                      <p className="text-xs sm:text-sm font-semibold text-white truncate">
-                                        {track.title}
-                                      </p>
-                                      <p
-                                        className="text-[11px] truncate"
-                                        style={{ color: 'var(--ink-muted)' }}
-                                      >
-                                        {track.artist} ·{' '}
-                                        <span className="font-mono-num">
-                                          {formatSec(track.duration)}
-                                        </span>
-                                      </p>
-                                    </div>
-                                    <span className="shrink-0 p-1 text-white/85">
-                                      {active && isPlaying ? (
-                                        <Pause className="w-4 h-4" aria-hidden="true" />
-                                      ) : (
-                                        <Play className="w-4 h-4" aria-hidden="true" />
-                                      )}
-                                    </span>
-                                  </button>
-
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      handleRemoveTrackFromPlaylist(selectedPlaylist.id, track.id)
-                                    }
-                                    aria-label={`Hapus ${track.title} dari playlist`}
-                                    className="saas-btn saas-btn-ghost p-1.5 shrink-0"
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                                  </button>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </>
-                )}
-              </div>
-            )}
           </div>
         </div>
-      )}
+      </div>
     </>
   );
 };

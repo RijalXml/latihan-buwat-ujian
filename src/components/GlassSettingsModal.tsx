@@ -64,7 +64,7 @@ export const GlassSettingsModal: React.FC<GlassSettingsModalProps> = ({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="saas-card-elevated w-full sm:max-w-md max-h-[90dvh] flex flex-col overflow-hidden rounded-b-none sm:rounded-2xl">
+      <div className="saas-card-elevated w-full sm:max-w-md max-h-[90dvh] flex flex-col overflow-hidden rounded-b-none rounded-t-3xl sm:rounded-3xl">
         {/* Header */}
         <div className="px-5 py-4 border-b border-white/[0.08] flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -236,7 +236,7 @@ export const GlassSettingsModal: React.FC<GlassSettingsModalProps> = ({
           </div>
 
           {/* Live Preview Strip */}
-          <div className="relative rounded-xl overflow-hidden p-4 border border-white/[0.08] bg-[#080808]">
+          <div className="relative rounded-2xl overflow-hidden p-4 border border-white/10 bg-[#1b1e25]">
             <div
               aria-hidden="true"
               className="absolute -top-6 -left-6 w-28 h-28 rounded-full blur-xl opacity-60"

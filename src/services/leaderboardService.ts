@@ -15,18 +15,34 @@ import { db, handleFirestoreError, OperationType } from '../firebase';
 import {
   AnswerRecord,
   LocalSubjectProgress,
+  PracticeHistoryEntry,
   QuizAttempt,
   QuizMode,
   SubjectId,
 } from '../types/quiz';
 
 const COLLECTION_NAME = 'attempts';
-const VALID_SUBJECT_IDS: SubjectId[] = [
+export const VALID_SUBJECT_IDS: SubjectId[] = [
+  'bahasa-indonesia',
+  'quran-hadits',
+  'ipa',
+  'fikih',
   'bahasa-inggris',
   'akidah-akhlak',
   'seni-budaya',
+  'matematika',
+  'ski',
+  'pjok',
+  'bahasa-arab',
+  'ips',
+  'pkn',
+  'bahasa-jawa',
+  'informatika',
 ];
+
 const LOCAL_PROGRESS_KEY = 'asas7_local_progress_v2';
+const PRACTICE_HISTORY_KEY = 'asas7_history_v1';
+const SEEN_QUESTIONS_KEY = 'asas7_seen_questions_v1';
 
 function generateSafeAttemptId(): string {
   const rand = Math.random().toString(36).slice(2, 10);
@@ -224,5 +240,83 @@ export function saveLocalProgress(
     return nextUserMap;
   } catch {
     return {};
+  }
+}
+
+export function loadPracticeHistory(studentName: string): PracticeHistoryEntry[] {
+  try {
+    const raw = localStorage.getItem(PRACTICE_HISTORY_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    const userKey = getUserProgressKey(studentName);
+    const list = parsed?.[userKey];
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
+
+export function savePracticeHistoryEntry(
+  studentName: string,
+  entry: Omit<PracticeHistoryEntry, 'id' | 'completedAtMs'>
+): PracticeHistoryEntry[] {
+  try {
+    const raw = localStorage.getItem(PRACTICE_HISTORY_KEY);
+    const allUsers = raw ? JSON.parse(raw) : {};
+    const userKey = getUserProgressKey(studentName);
+    const existing: PracticeHistoryEntry[] = Array.isArray(allUsers?.[userKey])
+      ? allUsers[userKey]
+      : [];
+
+    const nextEntry: PracticeHistoryEntry = {
+      ...entry,
+      id: `hist_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      completedAtMs: Date.now(),
+    };
+
+    const updated = [nextEntry, ...existing].slice(0, 60);
+    localStorage.setItem(
+      PRACTICE_HISTORY_KEY,
+      JSON.stringify({ ...allUsers, [userKey]: updated })
+    );
+    return updated;
+  } catch {
+    return [];
+  }
+}
+
+export function loadSeenQuestionIds(subjectId: SubjectId): string[] {
+  try {
+    const raw = localStorage.getItem(SEEN_QUESTIONS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    const list = parsed?.[subjectId];
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
+
+export function markSeenQuestionIds(
+  subjectId: SubjectId,
+  questionIds: string[],
+  totalAvailableInSubject: number
+): void {
+  try {
+    const raw = localStorage.getItem(SEEN_QUESTIONS_KEY);
+    const allSeen = raw ? JSON.parse(raw) : {};
+    const existing: string[] = Array.isArray(allSeen?.[subjectId]) ? allSeen[subjectId] : [];
+    const merged = Array.from(new Set([...existing, ...questionIds]));
+
+    // If all questions in subject have been seen, keep only the latest session so next run cycles cleanly
+    const finalSeen =
+      merged.length >= totalAvailableInSubject ? questionIds : merged;
+
+    localStorage.setItem(
+      SEEN_QUESTIONS_KEY,
+      JSON.stringify({ ...allSeen, [subjectId]: finalSeen })
+    );
+  } catch {
+    // Ignore storage error
   }
 }

@@ -52,13 +52,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       total > 0
         ? Math.round(attempts.reduce((acc, cur) => acc + cur.score, 0) / total)
         : 0;
+    const activeSubjectsCount = new Set(attempts.map((a) => a.subjectId)).size;
     const perSubject = SUBJECTS.map((subj) => ({
       id: subj.id,
       shortName: subj.shortName,
       name: subj.name,
       count: attempts.filter((a) => a.subjectId === subj.id).length,
     }));
-    return { total, avgScore, perSubject };
+    return { total, avgScore, activeSubjectsCount, perSubject };
   }, [attempts]);
 
   const handleConfirmReset = async () => {
@@ -103,6 +104,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }
   };
 
+  const selectedFilterCount =
+    filterSubject === 'all'
+      ? stats.total
+      : stats.perSubject.find((s) => s.id === filterSubject)?.count ?? 0;
+
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
       {/* Admin Header */}
@@ -117,8 +123,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 Panel Admin Leaderboard
               </h1>
               <p className="text-xs sm:text-sm" style={{ color: 'var(--ink-muted)' }}>
-                Pantau seluruh hasil latihan peserta, periksa detail jawaban, atau reset peringkat
-                per mata pelajaran.
+                Pantau seluruh hasil latihan dari 15 mata pelajaran, periksa detail jawaban, atau
+                reset peringkat.
               </p>
             </div>
 
@@ -132,9 +138,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </button>
           </div>
 
-          {/* Summary Metrics */}
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 pt-1">
-            <div className="saas-card p-3.5">
+          {/* Compact Summary Metrics */}
+          <div className="grid grid-cols-3 gap-3 pt-1">
+            <div className="saas-card p-3.5" style={{ backgroundColor: 'var(--bg-secondary)' }}>
               <span className="block text-[11px]" style={{ color: 'var(--ink-dim)' }}>
                 Total Percobaan
               </span>
@@ -142,7 +148,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 {stats.total}
               </span>
             </div>
-            <div className="saas-card p-3.5">
+            <div className="saas-card p-3.5" style={{ backgroundColor: 'var(--bg-secondary)' }}>
               <span className="block text-[11px]" style={{ color: 'var(--ink-dim)' }}>
                 Rata-rata Skor
               </span>
@@ -150,51 +156,41 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 {stats.avgScore}
               </span>
             </div>
-            {stats.perSubject.map((item) => (
-              <div key={item.id} className="saas-card p-3.5">
-                <span className="block text-[11px] truncate" style={{ color: 'var(--ink-dim)' }}>
-                  {item.shortName}
-                </span>
-                <span className="font-display font-mono-num text-2xl font-bold text-white">
-                  {item.count}
-                </span>
-              </div>
-            ))}
+            <div className="saas-card p-3.5" style={{ backgroundColor: 'var(--bg-secondary)' }}>
+              <span className="block text-[11px]" style={{ color: 'var(--ink-dim)' }}>
+                Mapel Terisi
+              </span>
+              <span className="font-display font-mono-num text-2xl font-bold text-white">
+                {stats.activeSubjectsCount}/{SUBJECTS.length}
+              </span>
+            </div>
           </div>
         </section>
       </ScrollReveal>
 
       {/* Reset & Filter Controls */}
       <section className="saas-card p-5 space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => setFilterSubject('all')}
-              className={`saas-btn px-3 py-1.5 text-xs font-semibold whitespace-nowrap ${
-                filterSubject === 'all' ? 'saas-btn-primary' : 'saas-btn-ghost'
-              }`}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+            <label htmlFor="admin-subject-filter" className="text-xs font-medium" style={{ color: 'var(--ink-muted)' }}>
+              Filter Mapel:
+            </label>
+            <select
+              id="admin-subject-filter"
+              value={filterSubject}
+              onChange={(e) => setFilterSubject(e.target.value as AdminFilter)}
+              className="saas-input px-3 py-2 text-xs font-medium sm:w-64"
             >
-              Semua ({attempts.length})
-            </button>
-            {stats.perSubject.map((subj) => {
-              const active = filterSubject === subj.id;
-              return (
-                <button
-                  key={subj.id}
-                  type="button"
-                  onClick={() => setFilterSubject(subj.id)}
-                  className={`saas-btn px-3 py-1.5 text-xs font-semibold whitespace-nowrap ${
-                    active ? 'saas-btn-primary' : 'saas-btn-ghost'
-                  }`}
-                >
-                  {subj.shortName} ({subj.count})
-                </button>
-              );
-            })}
+              <option value="all">Semua Mapel ({attempts.length})</option>
+              {stats.perSubject.map((subj) => (
+                <option key={subj.id} value={subj.id}>
+                  {subj.name} ({subj.count})
+                </option>
+              ))}
+            </select>
           </div>
 
-          <div className="relative w-full lg:w-64">
+          <div className="relative w-full md:w-64">
             <Search
               className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none opacity-55"
               aria-hidden="true"
@@ -211,7 +207,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         </div>
 
         {/* Reset Actions */}
-        <div className="pt-4 border-t border-white/[0.08] space-y-3">
+        <div className="pt-4 border-t border-[var(--border-subtle)] space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span
               className="text-[11px] font-semibold uppercase tracking-wider"
@@ -220,18 +216,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               Kontrol Reset Leaderboard:
             </span>
             <div className="flex flex-wrap gap-2">
-              {stats.perSubject.map((subj) => (
+              {filterSubject !== 'all' && (
                 <button
-                  key={subj.id}
                   type="button"
-                  disabled={subj.count === 0 || isResetting}
-                  onClick={() => setPendingReset(subj.id)}
+                  disabled={selectedFilterCount === 0 || isResetting}
+                  onClick={() => setPendingReset(filterSubject)}
                   className="saas-btn saas-btn-ghost px-3 py-1.5 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap"
                 >
                   <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Reset {subj.shortName}</span>
+                  <span>
+                    Reset {SUBJECTS.find((s) => s.id === filterSubject)?.shortName} ({selectedFilterCount})
+                  </span>
                 </button>
-              ))}
+              )}
               <button
                 type="button"
                 disabled={stats.total === 0 || isResetting}
@@ -244,7 +241,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 }}
               >
                 <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Reset Semua</span>
+                <span>Reset Semua ({stats.total})</span>
               </button>
             </div>
           </div>
@@ -331,7 +328,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 className="saas-card p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4"
               >
                 <div className="flex items-start sm:items-center gap-3.5 min-w-0">
-                  <div className="w-9 h-9 shrink-0 rounded-xl border border-white/[0.08] bg-white/[0.04] flex items-center justify-center font-mono-num font-bold text-xs text-white/75">
+                  <div className="w-10 h-10 shrink-0 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)] flex items-center justify-center font-mono-num font-bold text-xs text-white/75">
                     #{idx + 1}
                   </div>
                   <div className="min-w-0 space-y-0.5">
@@ -347,7 +344,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between md:justify-end gap-3 sm:gap-4 pt-3 md:pt-0 border-t md:border-t-0 border-white/[0.06]">
+                <div className="flex flex-wrap items-center justify-between md:justify-end gap-3 sm:gap-4 pt-3 md:pt-0 border-t md:border-t-0 border-[var(--border-subtle)]">
                   <div className="flex items-center gap-4 font-mono-num">
                     <span
                       className="text-xs font-medium flex items-center gap-1"
@@ -400,13 +397,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       {/* Answer Detail Modal */}
       {selectedAttempt && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80"
           role="dialog"
           aria-modal="true"
           aria-labelledby="modal-detail-title"
         >
           <div className="saas-card-elevated w-full max-w-3xl max-h-[88vh] flex flex-col overflow-hidden">
-            <div className="p-4 sm:p-5 border-b border-white/[0.08] flex items-center justify-between gap-4">
+            <div className="p-4 sm:p-5 border-b border-[var(--border-subtle)] flex items-center justify-between gap-4">
               <div className="min-w-0">
                 <p className="text-xs font-semibold font-mono-num" style={{ color: '#8197ff' }}>
                   {selectedAttempt.subjectName} · Skor {selectedAttempt.score} (
@@ -473,14 +470,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </p>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                      <div className="p-2.5 rounded-lg border border-white/[0.08] bg-black/30">
+                      <div className="p-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-input)]">
                         <span className="block mb-0.5" style={{ color: 'var(--ink-dim)' }}>
                           Jawaban Peserta:
                         </span>
                         <span className="font-semibold text-white">{ans.userAnswer}</span>
                       </div>
                       <div
-                        className="p-2.5 rounded-lg border"
+                        className="p-3 rounded-2xl border"
                         style={{
                           backgroundColor: 'var(--ok-bg)',
                           borderColor: 'var(--ok-border)',

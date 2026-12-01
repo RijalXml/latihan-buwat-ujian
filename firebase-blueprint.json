@@ -13,8 +13,24 @@
         },
         "subjectId": {
           "type": "string",
-          "enum": ["bahasa-inggris", "akidah-akhlak", "seni-budaya"],
-          "description": "Kode mata pelajaran (bahasa-inggris, akidah-akhlak, atau seni-budaya)."
+          "enum": [
+            "bahasa-indonesia",
+            "quran-hadits",
+            "ipa",
+            "fikih",
+            "bahasa-inggris",
+            "akidah-akhlak",
+            "seni-budaya",
+            "matematika",
+            "ski",
+            "pjok",
+            "bahasa-arab",
+            "ips",
+            "pkn",
+            "bahasa-jawa",
+            "informatika"
+          ],
+          "description": "Kode mata pelajaran resmi ASAS MTsN 7 Klaten."
         },
         "subjectName": {
           "type": "string",

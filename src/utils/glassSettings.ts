@@ -1,13 +1,13 @@
 import { GlassSettings } from '../types/quiz';
 
-export const GLASS_STORAGE_KEY = 'asas7_glass_settings_v1';
+export const GLASS_STORAGE_KEY = 'asas7_glass_settings_v2';
 
 export const DEFAULT_GLASS_SETTINGS: GlassSettings = {
-  enabled: true,
-  blurPx: 14,
-  opacity: 72,
-  borderStrength: 12,
-  ambientGlow: true,
+  enabled: false,
+  blurPx: 12,
+  opacity: 78,
+  borderStrength: 16,
+  ambientGlow: false,
 };
 
 export function loadGlassSettings(): GlassSettings {
@@ -16,7 +16,8 @@ export function loadGlassSettings(): GlassSettings {
     if (!raw) return DEFAULT_GLASS_SETTINGS;
     const parsed = JSON.parse(raw);
     return {
-      enabled: typeof parsed.enabled === 'boolean' ? parsed.enabled : DEFAULT_GLASS_SETTINGS.enabled,
+      enabled:
+        typeof parsed.enabled === 'boolean' ? parsed.enabled : DEFAULT_GLASS_SETTINGS.enabled,
       blurPx:
         typeof parsed.blurPx === 'number'
           ? Math.max(0, Math.min(28, parsed.blurPx))
@@ -55,28 +56,28 @@ export function applyGlassSettingsToRoot(settings: GlassSettings): void {
   if (settings.enabled) {
     const cardAlpha = Number((settings.opacity / 100).toFixed(2));
     const hoverAlpha = Number(Math.min(0.98, (settings.opacity + 6) / 100).toFixed(2));
-    const elevatedAlpha = Number(Math.min(0.98, (settings.opacity + 10) / 100).toFixed(2));
+    const elevatedAlpha = Number(Math.min(0.98, (settings.opacity + 8) / 100).toFixed(2));
     const sidebarAlpha = Number(Math.min(0.96, (settings.opacity + 14) / 100).toFixed(2));
-    const headerAlpha = Number(Math.min(0.95, (settings.opacity + 10) / 100).toFixed(2));
+    const headerAlpha = Number(Math.min(0.96, (settings.opacity + 12) / 100).toFixed(2));
     const borderAlpha = Number((settings.borderStrength / 100).toFixed(2));
     const borderHoverAlpha = Number(Math.min(0.45, (settings.borderStrength + 10) / 100).toFixed(2));
 
     root.style.setProperty('--glass-blur', `${settings.blurPx}px`);
-    root.style.setProperty('--card-surface', `rgba(21, 21, 21, ${cardAlpha})`);
-    root.style.setProperty('--card-surface-hover', `rgba(29, 29, 29, ${hoverAlpha})`);
-    root.style.setProperty('--card-surface-elevated', `rgba(24, 24, 24, ${elevatedAlpha})`);
-    root.style.setProperty('--sidebar-surface', `rgba(13, 13, 13, ${sidebarAlpha})`);
-    root.style.setProperty('--header-surface', `rgba(10, 10, 10, ${headerAlpha})`);
+    root.style.setProperty('--card-surface', `rgba(36, 40, 50, ${cardAlpha})`);
+    root.style.setProperty('--card-surface-hover', `rgba(44, 49, 61, ${hoverAlpha})`);
+    root.style.setProperty('--card-surface-elevated', `rgba(38, 42, 52, ${elevatedAlpha})`);
+    root.style.setProperty('--sidebar-surface', `rgba(32, 36, 44, ${sidebarAlpha})`);
+    root.style.setProperty('--header-surface', `rgba(27, 30, 37, ${headerAlpha})`);
     root.style.setProperty('--border-subtle', `rgba(255, 255, 255, ${borderAlpha})`);
     root.style.setProperty('--border-hover', `rgba(255, 255, 255, ${borderHoverAlpha})`);
   } else {
     root.style.setProperty('--glass-blur', '0px');
-    root.style.setProperty('--card-surface', '#151515');
-    root.style.setProperty('--card-surface-hover', '#1b1b1b');
-    root.style.setProperty('--card-surface-elevated', '#181818');
-    root.style.setProperty('--sidebar-surface', '#0d0d0d');
-    root.style.setProperty('--header-surface', 'rgba(10, 10, 10, 0.96)');
-    root.style.setProperty('--border-subtle', 'rgba(255, 255, 255, 0.08)');
-    root.style.setProperty('--border-hover', 'rgba(255, 255, 255, 0.18)');
+    root.style.setProperty('--card-surface', '#242832');
+    root.style.setProperty('--card-surface-hover', '#2c313d');
+    root.style.setProperty('--card-surface-elevated', '#262a34');
+    root.style.setProperty('--sidebar-surface', '#20242c');
+    root.style.setProperty('--header-surface', 'rgba(27, 30, 37, 0.86)');
+    root.style.setProperty('--border-subtle', 'rgba(255, 255, 255, 0.085)');
+    root.style.setProperty('--border-hover', 'rgba(255, 255, 255, 0.16)');
   }
 }

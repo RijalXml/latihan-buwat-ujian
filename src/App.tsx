@@ -10,20 +10,27 @@ import { ResultScreen } from './components/ResultScreen';
 import { AppView, Sidebar } from './components/Sidebar';
 import { SubjectDetailScreen } from './components/SubjectDetailScreen';
 import { SubjectSelectScreen } from './components/SubjectSelectScreen';
+import { TomorrowExamScreen } from './components/TomorrowExamScreen';
 import { TopBar } from './components/TopBar';
 import { WelcomeScreen } from './components/WelcomeScreen';
+import { QUESTIONS } from './data/questions';
 import { SUBJECTS } from './data/subjects';
 import {
   loadLocalProgress,
+  loadPracticeHistory,
+  markSeenQuestionIds,
   saveLocalProgress,
+  savePracticeHistoryEntry,
   saveQuizAttempt,
   subscribeAttempts,
 } from './services/leaderboardService';
 import {
   ActiveQuestion,
   AnswerRecord,
+  DifficultyFilter,
   GlassSettings,
   LocalSubjectProgress,
+  PracticeHistoryEntry,
   QuizAttempt,
   QuizMode,
   SubjectId,
@@ -54,7 +61,7 @@ export function AppContent() {
 
   const [view, setView] = useState<AppView>(() => {
     if (!userName) return 'welcome';
-    return isAdminName(userName) ? 'admin' : 'subjects';
+    return isAdminName(userName) ? 'admin' : 'tomorrow';
   });
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -65,13 +72,20 @@ export function AppContent() {
 
   const [activeSubjectId, setActiveSubjectId] = useState<SubjectId>('bahasa-inggris');
   const [activeQuizMode, setActiveQuizMode] = useState<QuizMode>('mc-only');
+  const [activeDifficultyFilter, setActiveDifficultyFilter] = useState<DifficultyFilter>('all');
+  const [activeSimMinutes, setActiveSimMinutes] = useState<number>(75);
+
   const [localProgress, setLocalProgress] = useState<Partial<Record<SubjectId, LocalSubjectProgress>>>(
     () => loadLocalProgress(userName)
+  );
+  const [practiceHistory, setPracticeHistory] = useState<PracticeHistoryEntry[]>(() =>
+    loadPracticeHistory(userName)
   );
 
   const [sessionQuestions, setSessionQuestions] = useState<ActiveQuestion[]>([]);
   const [sessionAnswers, setSessionAnswers] = useState<AnswerRecord[]>([]);
   const [sessionDuration, setSessionDuration] = useState<number>(0);
+  const [sessionTimeExpired, setSessionTimeExpired] = useState<boolean>(false);
   const [saveStatus, setSaveStatus] = useState<
     'idle' | 'saving' | 'saved' | 'error' | 'skipped-admin'
   >('idle');
@@ -96,6 +110,7 @@ export function AppContent() {
 
   useEffect(() => {
     setLocalProgress(loadLocalProgress(userName));
+    setPracticeHistory(loadPracticeHistory(userName));
   }, [userName]);
 
   const handleMusicPlayingChange = useCallback(
@@ -137,7 +152,8 @@ export function AppContent() {
       // Ignore
     }
     setLocalProgress(loadLocalProgress(clean));
-    navigateTo(isAdminName(clean) ? 'admin' : 'subjects');
+    setPracticeHistory(loadPracticeHistory(clean));
+    navigateTo(isAdminName(clean) ? 'admin' : 'tomorrow');
   };
 
   const handleSwitchUser = () => {
@@ -155,28 +171,52 @@ export function AppContent() {
     navigateTo('subject');
   };
 
-  const handleStartQuiz = (subjectId: SubjectId, mode: QuizMode = 'mc-only') => {
-    const freshSession = buildQuizSession(subjectId, mode);
+  const handleStartQuiz = (
+    subjectId: SubjectId,
+    mode: QuizMode = 'mc-only',
+    durationMinutes?: number,
+    difficulty: DifficultyFilter = 'all'
+  ) => {
+    const freshSession = buildQuizSession(subjectId, mode, difficulty);
     setActiveSubjectId(subjectId);
     setActiveQuizMode(mode);
+    setActiveDifficultyFilter(difficulty);
+    setActiveSimMinutes(durationMinutes ?? 75);
     setSessionQuestions(freshSession);
     setSessionAnswers([]);
     setSessionDuration(0);
+    setSessionTimeExpired(false);
     setSaveStatus('idle');
     setSaveError('');
     navigateTo('quiz');
   };
 
-  const handleQuizComplete = async (answers: AnswerRecord[], durationSeconds: number) => {
+  const handleQuizComplete = async (
+    answers: AnswerRecord[],
+    durationSeconds: number,
+    timeExpired?: boolean
+  ) => {
     setSessionAnswers(answers);
     setSessionDuration(durationSeconds);
+    setSessionTimeExpired(Boolean(timeExpired));
     navigateTo('result');
 
     const totalQuestions = answers.length;
     const correctCount = answers.filter((a) => a.isCorrect).length;
+    const wrongCount = Math.max(0, totalQuestions - correctCount);
     const percentage = totalQuestions > 0 ? Math.round((correctCount / totalQuestions) * 100) : 0;
 
-    // Save local progress for both student & admin preview
+    // Mark seen questions for non-repeating session prioritization
+    const totalInSubject = QUESTIONS.filter((q) => q.subjectId === activeSubjectId).length;
+    markSeenQuestionIds(
+      activeSubjectId,
+      answers.map((a) => a.questionId),
+      totalInSubject
+    );
+
+    const subjectInfo = SUBJECTS.find((s) => s.id === activeSubjectId)!;
+
+    // Save local progress & detailed history
     const updatedProgress = saveLocalProgress(
       userName || 'Peserta',
       activeSubjectId,
@@ -187,12 +227,24 @@ export function AppContent() {
     );
     setLocalProgress(updatedProgress);
 
+    const updatedHistory = savePracticeHistoryEntry(userName || 'Peserta', {
+      studentName: userName || 'Peserta',
+      subjectId: activeSubjectId,
+      subjectName: subjectInfo.name,
+      mode: activeQuizMode,
+      score: percentage,
+      correctCount,
+      wrongCount,
+      totalQuestions,
+      durationSeconds,
+      timeExpired,
+    });
+    setPracticeHistory(updatedHistory);
+
     if (adminMode) {
       setSaveStatus('skipped-admin');
       return;
     }
-
-    const subjectInfo = SUBJECTS.find((s) => s.id === activeSubjectId)!;
 
     setSaveStatus('saving');
     setSaveError('');
@@ -215,9 +267,10 @@ export function AppContent() {
     }
   };
 
-  const transitionKey = view === 'subject' || view === 'quiz' || view === 'result'
-    ? `${view}-${activeSubjectId}`
-    : view;
+  const transitionKey =
+    view === 'subject' || view === 'quiz' || view === 'result'
+      ? `${view}-${activeSubjectId}-${activeQuizMode}`
+      : view;
 
   return (
     <div className="saas-canvas min-h-screen flex">
@@ -270,10 +323,10 @@ export function AppContent() {
           <AnimatePresence mode="wait">
             <motion.div
               key={transitionKey}
-              initial={{ opacity: 0, y: 10 }}
+              initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+              exit={{ opacity: 0, y: -5 }}
+              transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
             >
               {view === 'welcome' && (
                 <WelcomeScreen
@@ -283,14 +336,29 @@ export function AppContent() {
                 />
               )}
 
+              {view === 'tomorrow' && (
+                <TomorrowExamScreen
+                  userName={userName}
+                  isAdmin={adminMode}
+                  localProgress={localProgress}
+                  practiceHistory={practiceHistory}
+                  onStartQuiz={(subjId, mode, mins) =>
+                    handleStartQuiz(subjId, mode, mins, 'all')
+                  }
+                  onOpenSubjectPage={handleOpenSubjectPage}
+                />
+              )}
+
               {view === 'subjects' && (
                 <SubjectSelectScreen
                   userName={userName}
                   isAdmin={adminMode}
                   attempts={attempts}
                   localProgress={localProgress}
+                  practiceHistory={practiceHistory}
                   onOpenSubjectPage={handleOpenSubjectPage}
-                  onQuickStartQuiz={handleStartQuiz}
+                  onQuickStartQuiz={(subjId, mode) => handleStartQuiz(subjId, mode)}
+                  onOpenTomorrow={() => navigateTo('tomorrow')}
                   onOpenLeaderboard={() => navigateTo('leaderboard')}
                   onOpenAdmin={adminMode ? () => navigateTo('admin') : undefined}
                 />
@@ -301,6 +369,7 @@ export function AppContent() {
                   subjectId={activeSubjectId}
                   progress={localProgress[activeSubjectId]}
                   attempts={attempts}
+                  practiceHistory={practiceHistory}
                   onStartQuiz={handleStartQuiz}
                   onBack={() => navigateTo('subjects')}
                   onOpenLeaderboard={(subjId) => {
@@ -314,6 +383,8 @@ export function AppContent() {
                 <QuizScreen
                   subjectId={activeSubjectId}
                   questions={sessionQuestions}
+                  mode={activeQuizMode}
+                  simDurationMinutes={activeSimMinutes}
                   isAdmin={adminMode}
                   onComplete={handleQuizComplete}
                   onExit={() => navigateTo('subject')}
@@ -325,12 +396,22 @@ export function AppContent() {
                   studentName={userName}
                   isAdmin={adminMode}
                   subjectId={activeSubjectId}
+                  mode={activeQuizMode}
                   answers={sessionAnswers}
                   durationSeconds={sessionDuration}
+                  timeExpired={sessionTimeExpired}
                   saveStatus={saveStatus}
                   saveError={saveError}
-                  onRetry={() => handleStartQuiz(activeSubjectId, activeQuizMode)}
+                  onRetry={() =>
+                    handleStartQuiz(
+                      activeSubjectId,
+                      activeQuizMode,
+                      activeSimMinutes,
+                      activeDifficultyFilter
+                    )
+                  }
                   onOpenSubject={() => navigateTo('subject')}
+                  onOpenTomorrow={() => navigateTo('tomorrow')}
                   onChooseSubject={() => navigateTo('subjects')}
                   onOpenLeaderboard={() => navigateTo('leaderboard')}
                 />
@@ -343,7 +424,7 @@ export function AppContent() {
                   initialSubjectId={activeSubjectId}
                   hasUserName={Boolean(userName)}
                   onBack={() =>
-                    navigateTo(userName ? (adminMode ? 'admin' : 'subjects') : 'welcome')
+                    navigateTo(userName ? (adminMode ? 'admin' : 'tomorrow') : 'welcome')
                   }
                 />
               )}
@@ -352,7 +433,7 @@ export function AppContent() {
                 <AdminDashboard
                   attempts={attempts}
                   loading={attemptsLoading}
-                  onTryQuiz={() => navigateTo('subjects')}
+                  onTryQuiz={() => navigateTo('tomorrow')}
                 />
               )}
             </motion.div>
@@ -360,19 +441,19 @@ export function AppContent() {
         </main>
 
         <footer
-          className={`mt-10 border-t border-white/[0.08] pt-5 px-4 sm:px-6 ${
+          className={`mt-10 border-t border-[var(--border-subtle)] pt-5 px-4 sm:px-6 ${
             hasMusicTrack && !isMusicOpen ? 'pb-24 sm:pb-24' : 'pb-6'
           }`}
         >
           <div
-            className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs"
+            className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs"
             style={{ color: 'var(--ink-dim)' }}
           >
             <span className="font-display font-semibold text-white/80">
-              Latihan ASAS Kelas 7
+              Latihan ASAS Kelas 7 · MTsN 7 Klaten 2026/2027
             </span>
             <div className="flex flex-wrap items-center justify-center gap-2.5">
-              <span>Bahasa Inggris · Akidah Akhlak · Seni Budaya &amp; Seni Rupa</span>
+              <span>{SUBJECTS.length} Mata Pelajaran · Simulasi &amp; Auto-Correct</span>
               {currentTrackTitle && (
                 <>
                   <span aria-hidden="true">·</span>

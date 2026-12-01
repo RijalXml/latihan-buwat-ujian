@@ -1,17 +1,23 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ArrowLeft,
-  BookOpen,
   CheckCircle2,
   Clock,
   Layers,
   Play,
-  ScrollText,
-  Sparkles,
+  Timer,
   Trophy,
 } from 'lucide-react';
+import { ASAS_SCHEDULE_2026 } from '../data/schedule';
 import { SUBJECTS } from '../data/subjects';
-import { LocalSubjectProgress, QuizAttempt, QuizMode, SubjectId } from '../types/quiz';
+import {
+  DifficultyFilter,
+  LocalSubjectProgress,
+  PracticeHistoryEntry,
+  QuizAttempt,
+  QuizMode,
+  SubjectId,
+} from '../types/quiz';
 import { countQuestionsBySubject, formatDateID, formatDuration } from '../utils/quizLogic';
 import { ScrollReveal } from './ScrollReveal';
 
@@ -19,64 +25,46 @@ interface SubjectDetailScreenProps {
   subjectId: SubjectId;
   progress?: LocalSubjectProgress;
   attempts: QuizAttempt[];
-  onStartQuiz: (subjectId: SubjectId, mode: QuizMode) => void;
+  practiceHistory: PracticeHistoryEntry[];
+  onStartQuiz: (
+    subjectId: SubjectId,
+    mode: QuizMode,
+    durationMinutes?: number,
+    difficulty?: DifficultyFilter
+  ) => void;
   onBack: () => void;
   onOpenLeaderboard: (subjectId: SubjectId) => void;
-}
-
-function getAccentStyle(accent: 'indigo' | 'emerald' | 'amber' | 'rose') {
-  switch (accent) {
-    case 'indigo':
-      return {
-        color: '#818cf8',
-        bgSoft: 'rgba(99, 102, 241, 0.14)',
-        border: 'rgba(99, 102, 241, 0.35)',
-      };
-    case 'emerald':
-      return {
-        color: '#34d399',
-        bgSoft: 'rgba(16, 185, 129, 0.14)',
-        border: 'rgba(16, 185, 129, 0.35)',
-      };
-    case 'amber':
-      return {
-        color: '#fbbf24',
-        bgSoft: 'rgba(245, 158, 11, 0.14)',
-        border: 'rgba(245, 158, 11, 0.35)',
-      };
-    case 'rose':
-      return {
-        color: '#fb7185',
-        bgSoft: 'rgba(244, 63, 94, 0.14)',
-        border: 'rgba(244, 63, 94, 0.35)',
-      };
-  }
-}
-
-function getIcon(id: SubjectId) {
-  switch (id) {
-    case 'bahasa-inggris':
-      return BookOpen;
-    case 'akidah-akhlak':
-      return ScrollText;
-    case 'seni-budaya':
-      return Sparkles;
-  }
 }
 
 export const SubjectDetailScreen: React.FC<SubjectDetailScreenProps> = ({
   subjectId,
   progress,
   attempts,
+  practiceHistory,
   onStartQuiz,
   onBack,
   onOpenLeaderboard,
 }) => {
+  const [difficultyFilter, setDifficultyFilter] = useState<DifficultyFilter>('all');
+
   const subject = SUBJECTS.find((s) => s.id === subjectId)!;
   const counts = countQuestionsBySubject(subjectId);
-  const accent = getAccentStyle(subject.accentColor);
-  const Icon = getIcon(subjectId);
   const topFive = attempts.filter((a) => a.subjectId === subjectId).slice(0, 5);
+  const subjectHistory = practiceHistory
+    .filter((h) => h.subjectId === subjectId)
+    .slice(0, 5);
+
+  const scheduleInfo = useMemo(() => {
+    for (const day of ASAS_SCHEDULE_2026) {
+      const found = day.items.find((i) => i.subjectId === subjectId);
+      if (found) {
+        return { dayLabel: day.dayLabel, ...found };
+      }
+    }
+    return null;
+  }, [subjectId]);
+
+  const simDuration = scheduleInfo?.durationMinutes ?? 75;
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
@@ -87,7 +75,7 @@ export const SubjectDetailScreen: React.FC<SubjectDetailScreenProps> = ({
           className="saas-btn saas-btn-ghost px-3.5 py-2 text-xs font-semibold flex items-center gap-2"
         >
           <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-          <span>Kembali ke Dashboard</span>
+          <span>Kembali ke Daftar Mapel</span>
         </button>
 
         <button
@@ -96,99 +84,140 @@ export const SubjectDetailScreen: React.FC<SubjectDetailScreenProps> = ({
           className="saas-btn saas-btn-ghost px-3.5 py-2 text-xs font-semibold flex items-center gap-2"
         >
           <Trophy className="w-3.5 h-3.5" style={{ color: '#fbbf24' }} aria-hidden="true" />
-          <span>Peringkat Mapel</span>
+          <span>Peringkat {subject.shortName}</span>
         </button>
       </div>
 
       {/* Subject Hero */}
       <ScrollReveal>
-        <section className="saas-card-elevated p-6 sm:p-8 space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-            <div className="space-y-2 max-w-2xl">
-              <p className="text-xs font-semibold" style={{ color: accent.color }}>
-                {subject.subtitle}
-              </p>
-              <h1 className="font-display text-2xl sm:text-4xl font-bold text-white tracking-tight">
-                {subject.name}
-              </h1>
-              <p className="text-xs sm:text-sm leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
-                {subject.description}
-              </p>
+        <section className="saas-card-elevated p-5 sm:p-7 space-y-5">
+          <div className="space-y-2 max-w-3xl">
+            <div className="flex flex-wrap items-center gap-2 text-xs font-mono-num" style={{ color: '#8197ff' }}>
+              <span>Mapel #{String(subject.order).padStart(2, '0')}</span>
+              {scheduleInfo && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span>
+                    Jadwal: {scheduleInfo.dayLabel} ({scheduleInfo.startTime}–{scheduleInfo.endTime} WIB)
+                  </span>
+                </>
+              )}
             </div>
+            <h1 className="font-display text-2xl sm:text-4xl font-bold text-white tracking-tight">
+              {subject.name}
+            </h1>
+            <p className="text-xs sm:text-sm leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
+              {subject.description}
+            </p>
+          </div>
 
-            <div
-              className="w-12 h-12 rounded-2xl border flex items-center justify-center shrink-0"
-              style={{
-                backgroundColor: accent.bgSoft,
-                borderColor: accent.border,
-                color: accent.color,
-              }}
-              aria-hidden="true"
-            >
-              <Icon className="w-6 h-6" />
+          {/* Difficulty Filter */}
+          <div className="pt-2 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <span className="text-xs font-medium" style={{ color: 'var(--ink-muted)' }}>
+              Filter Tingkat Kesulitan Soal:
+            </span>
+            <div className="flex flex-wrap gap-1.5">
+              {(
+                [
+                  { id: 'all', label: `Semua (${counts.total})` },
+                  { id: 'mudah', label: `Mudah (${counts.mudah})` },
+                  { id: 'sedang', label: `Sedang (${counts.sedang})` },
+                  { id: 'sulit', label: `Sulit (${counts.sulit})` },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setDifficultyFilter(opt.id)}
+                  className={`saas-btn px-3 py-1.5 text-xs font-medium ${
+                    difficultyFilter === opt.id ? 'saas-btn-primary' : 'saas-btn-ghost'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
             </div>
           </div>
 
           {/* Mode Selection Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
-            <div className="saas-card p-5 flex flex-col justify-between gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
+            <div className="saas-card p-5 flex flex-col justify-between gap-4" style={{ backgroundColor: 'var(--bg-secondary)' }}>
               <div className="space-y-1.5">
                 <p className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: '#8197ff' }}>
-                  Mode Fokus PG · A / B / C / D
+                  Mode Fokus PG
                 </p>
-                <h2 className="font-display text-lg font-bold text-white">
-                  Latihan Pilihan Ganda
+                <h2 className="font-display text-base font-bold text-white">
+                  Pilihan Ganda A–D
                 </h2>
                 <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
-                  Berisi <span className="font-mono-num font-semibold text-white">{counts.mc} soal</span>{' '}
-                  pilihan ganda A, B, C, D. Urutan soal dan posisi opsi diacak otomatis setiap sesi.
+                  <span className="font-mono-num text-white font-semibold">{counts.mc} soal</span>{' '}
+                  pilihan ganda dengan pembahasan instan dan pengacakan posisi opsi.
                 </p>
               </div>
               <button
                 type="button"
-                onClick={() => onStartQuiz(subjectId, 'mc-only')}
-                className="saas-btn saas-btn-primary w-full px-4 py-2.5 text-xs sm:text-sm font-semibold flex items-center justify-center gap-2"
+                onClick={() => onStartQuiz(subjectId, 'mc-only', undefined, difficultyFilter)}
+                className="saas-btn saas-btn-primary w-full px-3.5 py-2.5 text-xs font-semibold flex items-center justify-center gap-1.5"
               >
-                <Play className="w-4 h-4" aria-hidden="true" />
-                <span>Mulai Pilihan Ganda ({counts.mc} Soal)</span>
+                <Play className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Mulai PG ({counts.mc})</span>
               </button>
             </div>
 
-            <div className="saas-card p-5 flex flex-col justify-between gap-4">
+            <div className="saas-card p-5 flex flex-col justify-between gap-4" style={{ backgroundColor: 'var(--bg-secondary)' }}>
               <div className="space-y-1.5">
-                <p className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: accent.color }}>
-                  Simulasi Lengkap Kisi-Kisi
+                <p className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--ok-ink)' }}>
+                  Auto-Correct Cerdas
                 </p>
-                <h2 className="font-display text-lg font-bold text-white">
-                  Paket Lengkap (PG + Isian + Uraian)
+                <h2 className="font-display text-base font-bold text-white">
+                  Paket Lengkap Kisi-Kisi
                 </h2>
                 <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
-                  Mencakup{' '}
-                  <span className="font-mono-num font-semibold text-white">
-                    {counts.mc} PG · {counts.short} Isian · {counts.essay} Uraian
-                  </span>{' '}
-                  (total {counts.total} soal) sesuai struktur kisi-kisi.
+                  {counts.mc} PG · {counts.short} Isian
+                  {counts.essay > 0 ? ` · ${counts.essay} Uraian` : ''} ({counts.total} soal).
                 </p>
               </div>
               <button
                 type="button"
-                onClick={() => onStartQuiz(subjectId, 'full')}
-                className="saas-btn saas-btn-ghost w-full px-4 py-2.5 text-xs sm:text-sm font-semibold flex items-center justify-center gap-2"
+                onClick={() => onStartQuiz(subjectId, 'full', undefined, difficultyFilter)}
+                className="saas-btn saas-btn-ghost w-full px-3.5 py-2.5 text-xs font-semibold flex items-center justify-center gap-1.5"
               >
-                <Layers className="w-4 h-4" aria-hidden="true" />
-                <span>Mulai Paket Lengkap ({counts.total} Soal)</span>
+                <Layers className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Paket Lengkap ({counts.total})</span>
+              </button>
+            </div>
+
+            <div className="saas-card p-5 flex flex-col justify-between gap-4" style={{ backgroundColor: 'var(--bg-secondary)' }}>
+              <div className="space-y-1.5">
+                <p className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: '#fcd34d' }}>
+                  Batas Waktu Resmi
+                </p>
+                <h2 className="font-display text-base font-bold text-white">
+                  Simulasi Ujian ({simDuration}m)
+                </h2>
+                <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
+                  Timer mundur sesuai jadwal ({simDuration} menit) dan evaluasi lengkap setelah selesai.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => onStartQuiz(subjectId, 'exam-sim', simDuration, difficultyFilter)}
+                className="saas-btn saas-btn-ghost w-full px-3.5 py-2.5 text-xs font-semibold flex items-center justify-center gap-1.5"
+              >
+                <Timer className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Simulasi ({simDuration} Menit)</span>
               </button>
             </div>
           </div>
         </section>
       </ScrollReveal>
 
-      {/* Progress & Topics */}
+      {/* Progress, Kisi-kisi & Leaderboard */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <ScrollReveal className="lg:col-span-7">
+        <ScrollReveal className="lg:col-span-7 space-y-5">
           <section className="saas-card p-5 sm:p-6 space-y-4">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="font-display text-lg font-bold text-white">Cakupan Kisi-Kisi</h2>
+              <h2 className="font-display text-lg font-bold text-white">Cakupan Materi Kisi-Kisi</h2>
               <span className="text-xs font-mono-num" style={{ color: 'var(--ink-dim)' }}>
                 {subject.topics.length} Topik
               </span>
@@ -198,13 +227,13 @@ export const SubjectDetailScreen: React.FC<SubjectDetailScreenProps> = ({
               {subject.topics.map((topic, i) => (
                 <li
                   key={topic}
-                  className="flex items-start gap-3 text-xs sm:text-sm leading-relaxed py-2 border-b border-white/[0.06] last:border-b-0"
+                  className="flex items-start gap-3 text-xs sm:text-sm leading-relaxed py-2 border-b border-[var(--border-subtle)] last:border-b-0"
                   style={{ color: 'var(--ink-muted)' }}
                 >
                   <span
                     className="font-mono-num text-[11px] font-semibold px-2 py-0.5 rounded-md shrink-0 mt-0.5"
                     style={{
-                      backgroundColor: 'rgba(255,255,255,0.05)',
+                      backgroundColor: 'var(--bg-secondary)',
                       color: 'var(--ink)',
                     }}
                   >
@@ -215,11 +244,43 @@ export const SubjectDetailScreen: React.FC<SubjectDetailScreenProps> = ({
               ))}
             </ul>
           </section>
+
+          {subjectHistory.length > 0 && (
+            <section className="saas-card p-5 sm:p-6 space-y-3">
+              <h2 className="font-display text-base font-bold text-white">
+                Riwayat Mapel Ini ({subjectHistory.length})
+              </h2>
+              <div className="divide-y divide-[var(--border-subtle)]">
+                {subjectHistory.map((h) => (
+                  <div key={h.id} className="py-2.5 flex items-center justify-between gap-2 text-xs">
+                    <div>
+                      <p className="font-medium text-white">
+                        {h.mode === 'exam-sim'
+                          ? 'Simulasi Ujian'
+                          : h.mode === 'full'
+                            ? 'Paket Lengkap'
+                            : 'Latihan PG'}
+                      </p>
+                      <p className="font-mono-num text-[11px]" style={{ color: 'var(--ink-dim)' }}>
+                        {formatDateID(h.completedAtMs)} · {formatDuration(h.durationSeconds)}
+                      </p>
+                    </div>
+                    <div className="font-mono-num flex items-center gap-3">
+                      <span style={{ color: 'var(--ok-ink)' }}>
+                        {h.correctCount}/{h.totalQuestions}
+                      </span>
+                      <span className="font-bold text-white">{h.score}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
         </ScrollReveal>
 
         <div className="lg:col-span-5 space-y-5">
           {/* Personal Saved Progress */}
-          <ScrollReveal delayMs={60}>
+          <ScrollReveal delayMs={50}>
             <section className="saas-card p-5 sm:p-6 space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="font-display text-lg font-bold text-white">Progres Tersimpan</h2>
@@ -233,7 +294,7 @@ export const SubjectDetailScreen: React.FC<SubjectDetailScreenProps> = ({
               {progress ? (
                 <div className="space-y-3">
                   <div className="grid grid-cols-2 gap-2.5">
-                    <div className="p-3 rounded-xl bg-white/[0.03] border border-white/[0.06]">
+                    <div className="p-3 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-subtle)]">
                       <span className="block text-[11px]" style={{ color: 'var(--ink-dim)' }}>
                         Skor Terbaik
                       </span>
@@ -241,7 +302,7 @@ export const SubjectDetailScreen: React.FC<SubjectDetailScreenProps> = ({
                         {progress.bestScore}
                       </span>
                     </div>
-                    <div className="p-3 rounded-xl bg-white/[0.03] border border-white/[0.06]">
+                    <div className="p-3 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-subtle)]">
                       <span className="block text-[11px]" style={{ color: 'var(--ink-dim)' }}>
                         Nilai Terakhir
                       </span>
@@ -265,15 +326,15 @@ export const SubjectDetailScreen: React.FC<SubjectDetailScreenProps> = ({
                 </div>
               ) : (
                 <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
-                  Kamu belum menyelesaikan sesi latihan pada mata pelajaran ini. Mulai salah satu
-                  mode latihan di atas untuk menyimpan nilai dan statistik benar/salah.
+                  Belum ada riwayat pada mata pelajaran ini. Mulai latihan atau simulasi ujian untuk
+                  mencatat progresmu.
                 </p>
               )}
             </section>
           </ScrollReveal>
 
           {/* Top 5 Preview */}
-          <ScrollReveal delayMs={100}>
+          <ScrollReveal delayMs={90}>
             <section className="saas-card p-5 sm:p-6 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="font-display text-base font-bold text-white">
@@ -298,7 +359,7 @@ export const SubjectDetailScreen: React.FC<SubjectDetailScreenProps> = ({
                   {topFive.map((item, idx) => (
                     <div
                       key={item.id}
-                      className="flex items-center justify-between gap-2 py-2 border-b border-white/[0.06] last:border-b-0 text-xs"
+                      className="flex items-center justify-between gap-2 py-2 border-b border-[var(--border-subtle)] last:border-b-0 text-xs"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <span

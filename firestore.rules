@@ -15,6 +15,26 @@ service cloud.firestore {
       return request.resource.data;
     }
 
+    function isAllowedSubject(subjectId) {
+      return subjectId in [
+        'bahasa-indonesia',
+        'quran-hadits',
+        'ipa',
+        'fikih',
+        'bahasa-inggris',
+        'akidah-akhlak',
+        'seni-budaya',
+        'matematika',
+        'ski',
+        'pjok',
+        'bahasa-arab',
+        'ips',
+        'pkn',
+        'bahasa-jawa',
+        'informatika'
+      ];
+    }
+
     function isValidAttempt(data) {
       return data.keys().hasAll([
         'studentName',
@@ -43,7 +63,7 @@ service cloud.firestore {
       && data.studentName is string
       && data.studentName.size() >= 1
       && data.studentName.size() <= 40
-      && data.subjectId in ['bahasa-inggris', 'akidah-akhlak', 'seni-budaya']
+      && isAllowedSubject(data.subjectId)
       && data.subjectName is string
       && data.subjectName.size() >= 1
       && data.subjectName.size() <= 60
@@ -79,7 +99,7 @@ service cloud.firestore {
     // Quiz attempts & leaderboard records
     match /attempts/{attemptId} {
       allow get: if isValidId(attemptId);
-      allow list: if resource.data.subjectId in ['bahasa-inggris', 'akidah-akhlak', 'seni-budaya'];
+      allow list: if isAllowedSubject(resource.data.subjectId);
       allow create: if isValidId(attemptId) && isValidAttempt(incoming());
       allow update: if false;
       allow delete: if isValidId(attemptId);

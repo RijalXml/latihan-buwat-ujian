@@ -50,12 +50,29 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
             </button>
           </div>
 
-          {/* 4 Subject Filter Tabs */}
-          <div
-            className="flex flex-wrap gap-2 pt-1"
-            role="tablist"
-            aria-label="Filter mata pelajaran"
-          >
+          {/* Clean Subject Selector for All 15 Subjects */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1 border-t border-[var(--border-subtle)]">
+            <label htmlFor="leaderboard-subject-select" className="text-xs font-medium" style={{ color: 'var(--ink-muted)' }}>
+              Pilih Mata Pelajaran ({SUBJECTS.length} Mapel):
+            </label>
+            <select
+              id="leaderboard-subject-select"
+              value={activeSubject}
+              onChange={(e) => setActiveSubject(e.target.value as SubjectId)}
+              className="saas-input px-3.5 py-2 text-xs sm:text-sm font-medium sm:w-72"
+            >
+              {SUBJECTS.map((subj) => {
+                const count = attempts.filter((a) => a.subjectId === subj.id).length;
+                return (
+                  <option key={subj.id} value={subj.id}>
+                    #{String(subj.order).padStart(2, '0')} {subj.name} ({count})
+                  </option>
+                );
+              })}
+            </select>
+          </div>
+
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1" role="tablist" aria-label="Pintas mapel">
             {SUBJECTS.map((subj) => {
               const isSelected = subj.id === activeSubject;
               return (
@@ -65,7 +82,7 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
                   role="tab"
                   aria-selected={isSelected}
                   onClick={() => setActiveSubject(subj.id)}
-                  className={`saas-btn px-3.5 py-2 text-xs font-semibold whitespace-nowrap ${
+                  className={`saas-btn px-3 py-1.5 text-xs font-medium whitespace-nowrap ${
                     isSelected ? 'saas-btn-primary' : 'saas-btn-ghost'
                   }`}
                 >
@@ -87,7 +104,7 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
           <div className="saas-card p-8 text-center space-y-2">
             <p className="font-display text-lg font-bold text-white">Belum Ada Peserta</p>
             <p className="text-xs sm:text-sm" style={{ color: 'var(--ink-muted)' }}>
-              Jadilah yang pertama menyelesaikan kuis {currentSubjectInfo.name} dan raih peringkat
+              Jadilah yang pertama menyelesaikan latihan {currentSubjectInfo.name} dan raih peringkat
               teratas!
             </p>
           </div>
@@ -112,7 +129,7 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
                   >
                     <div className="flex items-center gap-3.5 min-w-0">
                       <div
-                        className="w-9 h-9 shrink-0 rounded-xl border flex items-center justify-center font-mono-num font-bold text-xs"
+                        className="w-10 h-10 shrink-0 rounded-2xl border flex items-center justify-center font-mono-num font-bold text-xs"
                         style={
                           isFirst
                             ? {
@@ -121,7 +138,7 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
                                 color: '#fbbf24',
                               }
                             : {
-                                backgroundColor: 'rgba(255,255,255,0.04)',
+                                backgroundColor: 'var(--bg-secondary)',
                                 borderColor: 'var(--border-subtle)',
                                 color: 'var(--ink-muted)',
                               }
@@ -142,7 +159,7 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between sm:justify-end gap-5 pt-2 sm:pt-0 border-t sm:border-t-0 border-white/[0.06]">
+                    <div className="flex items-center justify-between sm:justify-end gap-5 pt-2 sm:pt-0 border-t sm:border-t-0 border-[var(--border-subtle)]">
                       <div
                         className="text-xs font-medium font-mono-num flex items-center gap-1.5"
                         style={{ color: 'var(--ink-muted)' }}

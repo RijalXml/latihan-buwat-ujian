@@ -2,12 +2,82 @@ import { SubjectInfo } from '../types/quiz';
 
 export const SUBJECTS: SubjectInfo[] = [
   {
+    id: 'bahasa-indonesia',
+    order: 1,
+    category: 'bahasa-seni',
+    name: 'Bahasa Indonesia',
+    shortName: 'B. Indonesia',
+    subtitle: 'ASAS Kelas VII · Kurikulum Merdeka',
+    description:
+      'Latihan teks deskripsi, puisi rakyat, cerita fantasi, teks prosedur, serta penerapan kaidah ejaan dan kebahasaan.',
+    topics: [
+      'Teks Deskripsi & Majas (Personifikasi, Simile, Metafora)',
+      'Puisi Rakyat: Pantun, Gurindam, dan Syair',
+      'Cerita Fantasi & Unsur Intrinsik',
+      'Teks Prosedur, Kalimat Imperatif & Kaidah Ejaan',
+    ],
+    accentColor: 'indigo',
+  },
+  {
+    id: 'quran-hadits',
+    order: 2,
+    category: 'keagamaan',
+    name: "Al-Qur'an Hadits",
+    shortName: "Qur'an Hadits",
+    subtitle: 'ASAS MTs Kelas VII · KMA Kurikulum Merdeka',
+    description:
+      "Pendalaman kedudukan Al-Qur'an dan Hadits sebagai pedoman hidup, kandungan surah pilihan, dan hukum bacaan tajwid.",
+    topics: [
+      "Fungsi dan Kedudukan Al-Qur'an & Hadits",
+      'Kandungan QS. Al-Fatihah, An-Nas, Al-Falaq, Al-Ikhlas',
+      'Kesesuaian Kekuasaan Allah & Kasih Sayang-Nya',
+      'Tajwid: Mad Thabi’i dan Qalqalah (Sugra & Kubra)',
+    ],
+    accentColor: 'emerald',
+  },
+  {
+    id: 'ipa',
+    order: 3,
+    category: 'umum',
+    name: 'Ilmu Pengetahuan Alam (IPA)',
+    shortName: 'IPA',
+    subtitle: 'ASAS Kelas VII · Kurikulum Merdeka',
+    description:
+      'Latihan hakikat sains, pengukuran besaran SI, zat dan perubahannya, suhu, kalor, pemuaian, serta klasifikasi makhluk hidup.',
+    topics: [
+      'Pengukuran, Besaran Pokok & Turunan (Satuan SI)',
+      'Zat, Wujud Materi, Perubahan Fisika & Kimia',
+      'Suhu, Kalor, Perpindahan Kalor & Pemuaian',
+      'Klasifikasi Makhluk Hidup & Taksonomi 5 Kingdom',
+    ],
+    accentColor: 'indigo',
+  },
+  {
+    id: 'fikih',
+    order: 4,
+    category: 'keagamaan',
+    name: 'Fikih',
+    shortName: 'Fikih',
+    subtitle: 'ASAS MTs Kelas VII · Sesuai Kisi-Kisi Resmi 2026',
+    description:
+      'Pembahasan alat thaharah (air mutlak, musta’mal, 2 qullah, istinja), hadats dan najis, wudhu-tayamum, serta sholat fardhu & berjamaah.',
+    topics: [
+      'Alat Thaharah: 7 Air Mutlak, Air Musta’mal, 2 Qullah & Istinja',
+      'Thaharah dari Hadats (Kecil/Besar) & Najis (Mukhaffafah, Mutawassithah, Mughalladhah)',
+      'Rukun & Pembatal Wudhu serta Tayamum',
+      'Syarat Wajib/Sah, Rukun-Sunnah Sholat & Sholat Berjamaah (Imam, Masbuq, Muwafiq)',
+    ],
+    accentColor: 'emerald',
+  },
+  {
     id: 'bahasa-inggris',
+    order: 5,
+    category: 'bahasa-seni',
     name: 'Bahasa Inggris',
     shortName: 'B. Inggris',
     subtitle: 'ASAS Kelas VII · Kurikulum Merdeka',
     description:
-      'Latihan interaksi harian, pengenalan diri, hobi, kuliner, deskripsi rumah, serta tata bahasa dasar kelas 7 SMP.',
+      'Latihan interaksi harian, pengenalan diri, hobi, kuliner, deskripsi rumah, serta tata bahasa dasar kelas 7 SMP/MTs.',
     topics: [
       'Greetings & Leave-taking, Thanking & Apologizing',
       'Self Introduction & Personal Information',
@@ -18,6 +88,8 @@ export const SUBJECTS: SubjectInfo[] = [
   },
   {
     id: 'akidah-akhlak',
+    order: 6,
+    category: 'keagamaan',
     name: 'Akidah Akhlak (AA)',
     shortName: 'Akidah Akhlak',
     subtitle: 'ASAS MTs Kelas VII · Kisi-Kisi Resmi 2026/2027',
@@ -33,6 +105,8 @@ export const SUBJECTS: SubjectInfo[] = [
   },
   {
     id: 'seni-budaya',
+    order: 7,
+    category: 'bahasa-seni',
     name: 'Seni Budaya & Seni Rupa',
     shortName: 'Seni Budaya',
     subtitle: 'ASAS Kelas VII · Kisi-Kisi Resmi (30 PG, 10 Isian, 5 Uraian)',
@@ -44,5 +118,141 @@ export const SUBJECTS: SubjectInfo[] = [
       'Seni Tari: Unsur Wiraga-Wirama-Wirasa-Wirupa, Tari Tradisi, Kontemporer, Kreasi Baru & Ekspresi Gerak',
     ],
     accentColor: 'amber',
+  },
+  {
+    id: 'matematika',
+    order: 8,
+    category: 'umum',
+    name: 'Matematika',
+    shortName: 'Matematika',
+    subtitle: 'ASAS Kelas VII · Kurikulum Merdeka',
+    description:
+      'Latihan bilangan bulat dan pecahan, operasi bentuk aljabar, persamaan linear satu variabel, serta rasio dan perbandingan.',
+    topics: [
+      'Bilangan Bulat, Pecahan & Operasi Campuran',
+      'Bentuk Aljabar: Suku Sejenis, Koefisien & Faktorisasi Dasar',
+      'Persamaan Linear Satu Variabel (PLSV)',
+      'Rasio, Skala, dan Perbandingan Senilai/Berbalik Nilai',
+    ],
+    accentColor: 'indigo',
+  },
+  {
+    id: 'ski',
+    order: 9,
+    category: 'keagamaan',
+    name: 'Sejarah Kebudayaan Islam (SKI)',
+    shortName: 'SKI',
+    subtitle: 'ASAS MTs Kelas VII · Sejarah Dakwah Nabi',
+    description:
+      'Memahami kondisi masyarakat Arab pra-Islam, dakwah Nabi Muhammad SAW di Makkah, peristiwa hijrah, dan pembinaan masyarakat Madinah.',
+    topics: [
+      'Kondisi Kepercayaan, Sosial & Ekonomi Masyarakat Makkah Pra-Islam',
+      'Dakwah Secara Sembunyi-sembunyi dan Terang-terangan di Makkah',
+      'Peristiwa Hijrah ke Habasyah, Thaif & Yatsrib (Madinah)',
+      'Strategi Dakwah di Madinah, Masjid Nabawi & Piagam Madinah',
+    ],
+    accentColor: 'emerald',
+  },
+  {
+    id: 'pjok',
+    order: 10,
+    category: 'umum',
+    name: 'PJOK',
+    shortName: 'PJOK',
+    subtitle: 'ASAS Kelas VII · Pendidikan Jasmani & Kesehatan',
+    description:
+      'Latihan teknik dasar permainan bola besar dan kecil, cabang atletik, komponen kebugaran jasmani, senam lantai, dan gizi seimbang.',
+    topics: [
+      'Permainan Bola Besar: Sepak Bola, Bola Voli, Bola Basket',
+      'Permainan Bola Kecil (Bulutangkis, Tenis Meja) & Atletik',
+      'Komponen Kebugaran Jasmani (Kekuatan, Daya Tahan, Kelentukan)',
+      'Senam Lantai (Guling Depan/Belakang) & Pola Makan Sehat',
+    ],
+    accentColor: 'rose',
+  },
+  {
+    id: 'bahasa-arab',
+    order: 11,
+    category: 'keagamaan',
+    name: 'Bahasa Arab',
+    shortName: 'B. Arab',
+    subtitle: 'ASAS MTs Kelas VII · Mufrodat & Qawaid Dasar',
+    description:
+      'Latihan kosakata dan struktur kalimat tentang perkenalan (At-Ta’aruf), fasilitas madrasah, peralatan sekolah, dhamir, dan isim isyarah.',
+    topics: [
+      'At-Ta’aruf (Perkenalan) & Sapaan Dasar Bahasa Arab',
+      'Dhamir Munfashil (Ana, Anta, Anti, Huwa, Hiya)',
+      'Al-Marafiq & Al-Adawat Al-Madrasiyyah (Fasilitas & Alat Sekolah)',
+      'Isim Isyarah (Hadza, Hadzihi, Dzalika, Tilka) & Kata Tanya',
+    ],
+    accentColor: 'emerald',
+  },
+  {
+    id: 'ips',
+    order: 12,
+    category: 'umum',
+    name: 'Ilmu Pengetahuan Sosial (IPS)',
+    shortName: 'IPS',
+    subtitle: 'ASAS Kelas VII · Kurikulum Merdeka',
+    description:
+      'Memahami konektivitas ruang dan letak geografis Indonesia, interaksi sosial, lembaga sosial, kebutuhan manusia, dan kegiatan ekonomi.',
+    topics: [
+      'Letak Astronomis, Geografis & Pembagian Zona Waktu Indonesia',
+      'Interaksi Sosial, Kontak Sosial & Komunikasi',
+      'Lembaga Sosial (Keluarga, Pendidikan, Agama, Ekonomi)',
+      'Kelangkaan, Kebutuhan Manusia & Kegiatan Ekonomi',
+    ],
+    accentColor: 'amber',
+  },
+  {
+    id: 'pkn',
+    order: 13,
+    category: 'umum',
+    name: 'Pendidikan Pancasila (PKn)',
+    shortName: 'PKn',
+    subtitle: 'ASAS Kelas VII · Pancasila & UUD 1945',
+    description:
+      'Latihan sejarah kelahiran Pancasila melalui sidang BPUPKI-PPKI, jenis norma dan keadilan, serta perumusan UUD NRI Tahun 1945.',
+    topics: [
+      'Sejarah Kelahiran Pancasila: Sidang BPUPKI & Piagam Jakarta',
+      'Penetapan Pancasila & UUD 1945 oleh PPKI (18 Agustus 1945)',
+      'Macam-Macam Norma (Agama, Kesusilaan, Kesopanan, Hukum)',
+      'Nilai Kebangsaan, Gotong Royong & Keberagaman',
+    ],
+    accentColor: 'rose',
+  },
+  {
+    id: 'bahasa-jawa',
+    order: 14,
+    category: 'bahasa-seni',
+    name: 'Bahasa Jawa',
+    shortName: 'B. Jawa',
+    subtitle: 'ASAS Kelas VII · Muatan Lokal Jawa Tengah',
+    description:
+      'Latihan unggah-ungguh basa Jawa (ngoko lan krama), teks cerita rakyat, tembang macapat, serta pengenalan aksara Jawa dasar.',
+    topics: [
+      'Unggah-Ungguh Basa: Ngoko Lugu, Ngoko Alus, Krama Lugu, Krama Alus',
+      'Teks Narasi & Cerita Rakyat / Legenda Daerah',
+      'Tembang Macapat (Guru Gatra, Guru Wilangan, Guru Lagu)',
+      'Aksara Jawa Carakan (Ha–Nga) & Sandhangan Swara',
+    ],
+    accentColor: 'amber',
+  },
+  {
+    id: 'informatika',
+    order: 15,
+    category: 'umum',
+    name: 'Informatika',
+    shortName: 'Informatika',
+    subtitle: 'ASAS Kelas VII · Kurikulum Merdeka',
+    description:
+      'Latihan berpikir komputasional, algoritma dasar, perangkat keras-lunak sistem komputer, bilangan biner, dan keamanan digital.',
+    topics: [
+      '4 Pilar Berpikir Komputasional (Dekomposisi, Pola, Abstraksi, Algoritma)',
+      'Sistem Komputer: Input, Proses, Output, Storage & Brainware',
+      'Representasi Data & Konversi Bilangan Biner Dasar',
+      'Jaringan Komputer, Etika Komunikasi & Keamanan Digital',
+    ],
+    accentColor: 'indigo',
   },
 ];
