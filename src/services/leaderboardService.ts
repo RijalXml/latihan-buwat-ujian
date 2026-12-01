@@ -25,7 +25,6 @@ const VALID_SUBJECT_IDS: SubjectId[] = [
   'bahasa-inggris',
   'akidah-akhlak',
   'seni-budaya',
-  'seni-rupa',
 ];
 const LOCAL_PROGRESS_KEY = 'asas7_local_progress_v2';
 

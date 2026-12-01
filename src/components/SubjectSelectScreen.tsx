@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, BookOpen, Palette, ScrollText, Sparkles, Trophy } from 'lucide-react';
+import { ArrowRight, BookOpen, ScrollText, Sparkles, Trophy } from 'lucide-react';
 import { SUBJECTS } from '../data/subjects';
 import { LocalSubjectProgress, QuizAttempt, QuizMode, SubjectId } from '../types/quiz';
 import { countQuestionsBySubject } from '../utils/quizLogic';
@@ -53,8 +53,6 @@ function getIcon(id: SubjectId) {
       return ScrollText;
     case 'seni-budaya':
       return Sparkles;
-    case 'seni-rupa':
-      return Palette;
   }
 }
 
@@ -173,8 +171,8 @@ export const SubjectSelectScreen: React.FC<SubjectSelectScreenProps> = ({
         </section>
       </ScrollReveal>
 
-      {/* 4 Subject Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
+      {/* 3 Subject Cards */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-stretch">
         {SUBJECTS.map((subject, idx) => {
           const Icon = getIcon(subject.id);
           const accent = getAccentStyle(subject.accentColor);

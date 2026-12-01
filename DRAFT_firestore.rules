@@ -43,7 +43,7 @@ service cloud.firestore {
       && data.studentName is string
       && data.studentName.size() >= 1
       && data.studentName.size() <= 40
-      && data.subjectId in ['bahasa-inggris', 'akidah-akhlak', 'seni-budaya', 'seni-rupa']
+      && data.subjectId in ['bahasa-inggris', 'akidah-akhlak', 'seni-budaya']
       && data.subjectName is string
       && data.subjectName.size() >= 1
       && data.subjectName.size() <= 60
@@ -79,7 +79,7 @@ service cloud.firestore {
     // Quiz attempts & leaderboard records
     match /attempts/{attemptId} {
       allow get: if isValidId(attemptId);
-      allow list: if resource.data.subjectId in ['bahasa-inggris', 'akidah-akhlak', 'seni-budaya', 'seni-rupa'];
+      allow list: if resource.data.subjectId in ['bahasa-inggris', 'akidah-akhlak', 'seni-budaya'];
       allow create: if isValidId(attemptId) && isValidAttempt(incoming());
       allow update: if false;
       allow delete: if isValidId(attemptId);

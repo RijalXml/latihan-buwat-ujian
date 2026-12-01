@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { AdminDashboard } from './components/AdminDashboard';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { GlassSettingsModal } from './components/GlassSettingsModal';
 import { LeaderboardScreen } from './components/LeaderboardScreen';
 import { MusicPlayer } from './components/MusicPlayer';
 import { QuizScreen } from './components/QuizScreen';
@@ -21,11 +22,17 @@ import {
 import {
   ActiveQuestion,
   AnswerRecord,
+  GlassSettings,
   LocalSubjectProgress,
   QuizAttempt,
   QuizMode,
   SubjectId,
 } from './types/quiz';
+import {
+  applyGlassSettingsToRoot,
+  loadGlassSettings,
+  saveGlassSettings,
+} from './utils/glassSettings';
 import {
   buildQuizSession,
   isAdminName,
@@ -75,9 +82,17 @@ export function AppContent() {
   const [hasMusicTrack, setHasMusicTrack] = useState<boolean>(false);
   const [currentTrackTitle, setCurrentTrackTitle] = useState<string | undefined>(undefined);
 
+  const [glassSettings, setGlassSettings] = useState<GlassSettings>(() => loadGlassSettings());
+  const [isGlassModalOpen, setIsGlassModalOpen] = useState<boolean>(false);
+
   useEffect(() => {
     document.documentElement.classList.add('dark');
   }, []);
+
+  useEffect(() => {
+    applyGlassSettingsToRoot(glassSettings);
+    saveGlassSettings(glassSettings);
+  }, [glassSettings]);
 
   useEffect(() => {
     setLocalProgress(loadLocalProgress(userName));
@@ -211,10 +226,12 @@ export function AppContent() {
         activeSubjectId={activeSubjectId}
         userName={userName}
         isAdmin={adminMode}
+        glassEnabled={glassSettings.enabled}
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
         onNavigate={navigateTo}
         onOpenSubject={handleOpenSubjectPage}
+        onOpenGlassSettings={() => setIsGlassModalOpen(true)}
         onSwitchUser={handleSwitchUser}
       />
 
@@ -225,8 +242,10 @@ export function AppContent() {
           userName={userName}
           isAdmin={adminMode}
           isMusicPlaying={isMusicPlaying}
+          glassEnabled={glassSettings.enabled}
           onOpenMenu={() => setMobileMenuOpen(true)}
           onOpenMusic={() => setIsMusicOpen((prev) => !prev)}
+          onOpenGlassSettings={() => setIsGlassModalOpen(true)}
           onNavigate={navigateTo}
           onSwitchUser={handleSwitchUser}
         />
@@ -353,7 +372,7 @@ export function AppContent() {
               Latihan ASAS Kelas 7
             </span>
             <div className="flex flex-wrap items-center justify-center gap-2.5">
-              <span>Bahasa Inggris · Akidah Akhlak · Seni Budaya · Seni Rupa</span>
+              <span>Bahasa Inggris · Akidah Akhlak · Seni Budaya &amp; Seni Rupa</span>
               {currentTrackTitle && (
                 <>
                   <span aria-hidden="true">·</span>
@@ -370,6 +389,13 @@ export function AppContent() {
           </div>
         </footer>
       </div>
+
+      <GlassSettingsModal
+        isOpen={isGlassModalOpen}
+        settings={glassSettings}
+        onChange={setGlassSettings}
+        onClose={() => setIsGlassModalOpen(false)}
+      />
 
       <MusicPlayer
         isOpen={isMusicOpen}

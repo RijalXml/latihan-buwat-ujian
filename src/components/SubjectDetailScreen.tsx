@@ -5,7 +5,6 @@ import {
   CheckCircle2,
   Clock,
   Layers,
-  Palette,
   Play,
   ScrollText,
   Sparkles,
@@ -62,8 +61,6 @@ function getIcon(id: SubjectId) {
       return ScrollText;
     case 'seni-budaya':
       return Sparkles;
-    case 'seni-rupa':
-      return Palette;
   }
 }
 

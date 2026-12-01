@@ -13,8 +13,8 @@
         },
         "subjectId": {
           "type": "string",
-          "enum": ["bahasa-inggris", "akidah-akhlak", "seni-budaya", "seni-rupa"],
-          "description": "Kode mata pelajaran (bahasa-inggris, akidah-akhlak, seni-budaya, atau seni-rupa)."
+          "enum": ["bahasa-inggris", "akidah-akhlak", "seni-budaya"],
+          "description": "Kode mata pelajaran (bahasa-inggris, akidah-akhlak, atau seni-budaya)."
         },
         "subjectName": {
           "type": "string",

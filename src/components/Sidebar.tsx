@@ -5,9 +5,9 @@ import {
   Compass,
   LayoutDashboard,
   LogOut,
-  Palette,
   ScrollText,
   ShieldCheck,
+  SlidersHorizontal,
   Sparkles,
   Trophy,
   X,
@@ -29,10 +29,12 @@ interface SidebarProps {
   activeSubjectId: SubjectId;
   userName: string;
   isAdmin: boolean;
+  glassEnabled: boolean;
   mobileOpen: boolean;
   onCloseMobile: () => void;
   onNavigate: (view: AppView) => void;
   onOpenSubject: (subjectId: SubjectId) => void;
+  onOpenGlassSettings: () => void;
   onSwitchUser: () => void;
 }
 
@@ -44,8 +46,6 @@ function getSubjectIcon(id: SubjectId) {
       return ScrollText;
     case 'seni-budaya':
       return Sparkles;
-    case 'seni-rupa':
-      return Palette;
   }
 }
 
@@ -54,10 +54,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
   activeSubjectId,
   userName,
   isAdmin,
+  glassEnabled,
   mobileOpen,
   onCloseMobile,
   onNavigate,
   onOpenSubject,
+  onOpenGlassSettings,
   onSwitchUser,
 }) => {
   const isQuizActive = currentView === 'quiz';
@@ -230,15 +232,35 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 }
               >
                 <Icon className="w-4 h-4 shrink-0 opacity-85" aria-hidden="true" />
-                <span className="truncate">{subj.name}</span>
+                <span className="truncate">{subj.shortName}</span>
               </button>
             );
           })}
         </div>
       </div>
 
-      {/* User Footer */}
-      <div className="pt-4 border-t border-white/[0.08] space-y-2">
+      {/* Appearance + User Footer */}
+      <div className="pt-4 border-t border-white/[0.08] space-y-2.5">
+        <button
+          type="button"
+          onClick={() => {
+            onOpenGlassSettings();
+            onCloseMobile();
+          }}
+          className="saas-btn saas-btn-ghost w-full px-3 py-2 text-xs font-semibold flex items-center justify-between gap-2"
+        >
+          <span className="flex items-center gap-2">
+            <SlidersHorizontal className="w-3.5 h-3.5" style={{ color: '#8197ff' }} aria-hidden="true" />
+            <span>Glassmorphism</span>
+          </span>
+          <span
+            className="font-mono-num text-[10px] font-bold"
+            style={{ color: glassEnabled ? 'var(--ok-ink)' : 'var(--ink-dim)' }}
+          >
+            {glassEnabled ? 'ON' : 'OFF'}
+          </span>
+        </button>
+
         {userName ? (
           <div className="saas-card p-3 space-y-2.5">
             <div className="flex items-center gap-2.5 min-w-0">

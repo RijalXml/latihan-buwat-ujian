@@ -1,8 +1,16 @@
-export type SubjectId = 'bahasa-inggris' | 'akidah-akhlak' | 'seni-budaya' | 'seni-rupa';
+export type SubjectId = 'bahasa-inggris' | 'akidah-akhlak' | 'seni-budaya';
 
 export type QuestionType = 'multiple-choice' | 'short-answer' | 'essay';
 
 export type QuizMode = 'mc-only' | 'full';
+
+export interface GlassSettings {
+  enabled: boolean;
+  blurPx: number;
+  opacity: number;
+  borderStrength: number;
+  ambientGlow: boolean;
+}
 
 export interface MCOption {
   id: string;

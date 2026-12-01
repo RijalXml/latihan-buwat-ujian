@@ -1,5 +1,5 @@
 import React from 'react';
-import { LogOut, Menu, Music } from 'lucide-react';
+import { LogOut, Menu, Music, SlidersHorizontal } from 'lucide-react';
 import { SUBJECTS } from '../data/subjects';
 import { SubjectId } from '../types/quiz';
 import { AppView } from './Sidebar';
@@ -10,8 +10,10 @@ interface TopBarProps {
   userName: string;
   isAdmin: boolean;
   isMusicPlaying: boolean;
+  glassEnabled: boolean;
   onOpenMenu: () => void;
   onOpenMusic: () => void;
+  onOpenGlassSettings: () => void;
   onNavigate: (view: AppView) => void;
   onSwitchUser: () => void;
 }
@@ -22,8 +24,10 @@ export const TopBar: React.FC<TopBarProps> = ({
   userName,
   isAdmin,
   isMusicPlaying,
+  glassEnabled,
   onOpenMenu,
   onOpenMusic,
+  onOpenGlassSettings,
   onNavigate,
   onSwitchUser,
 }) => {
@@ -68,7 +72,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           </div>
         </div>
 
-        {/* Right: Quick Nav (on md) + Music + User Action */}
+        {/* Right: Quick Nav + Glass Settings + Music + User Action */}
         <div className="flex items-center gap-2 shrink-0">
           {!isQuizActive && userName && currentView !== 'subjects' && (
             <button
@@ -79,6 +83,29 @@ export const TopBar: React.FC<TopBarProps> = ({
               Dashboard
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={onOpenGlassSettings}
+            aria-label="Pengaturan Glassmorphism"
+            title="Atur Glassmorphism & Blur"
+            className="saas-btn px-2.5 sm:px-3 py-1.5 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap"
+            style={
+              glassEnabled
+                ? {
+                    backgroundColor: 'var(--accent-primary-soft)',
+                    borderColor: 'var(--accent-primary-border)',
+                    color: '#a5b4fc',
+                  }
+                : {
+                    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+                    color: 'var(--ink)',
+                  }
+            }
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span className="hidden sm:inline">Glass</span>
+          </button>
 
           <button
             type="button"

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowRight, BookOpen, Palette, ScrollText, Sparkles, Trophy } from 'lucide-react';
+import { ArrowRight, BookOpen, ScrollText, Sparkles, Trophy } from 'lucide-react';
 import { SUBJECTS } from '../data/subjects';
 import { countQuestionsBySubject } from '../utils/quizLogic';
 import { ScrollReveal } from './ScrollReveal';
@@ -39,10 +39,8 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
         return BookOpen;
       case 'akidah-akhlak':
         return ScrollText;
-      case 'seni-budaya':
-        return Sparkles;
       default:
-        return Palette;
+        return Sparkles;
     }
   };
 
@@ -70,8 +68,8 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
               style={{ color: 'var(--ink-muted)' }}
             >
               Ruang belajar terstruktur sesuai kisi-kisi resmi untuk Bahasa Inggris, Akidah Akhlak,
-              Seni Budaya, dan Seni Rupa. Soal dan pilihan jawaban A–D diacak setiap sesi, lengkap
-              dengan pembahasan otomatis dan penyimpanan progres.
+              serta Seni Budaya (Seni Rupa, Musik &amp; Tari). Soal dan pilihan jawaban A–D diacak
+              setiap sesi, lengkap dengan pembahasan otomatis dan penyimpanan progres.
             </p>
           </div>
 
@@ -119,7 +117,10 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
             )}
           </form>
 
-          <div className="pt-2 flex flex-wrap items-center gap-4 text-xs" style={{ color: 'var(--ink-muted)' }}>
+          <div
+            className="pt-2 flex flex-wrap items-center gap-4 text-xs"
+            style={{ color: 'var(--ink-muted)' }}
+          >
             <span>Acak soal &amp; opsi A-D</span>
             <span aria-hidden="true">·</span>
             <span>Pembahasan instan</span>
@@ -138,18 +139,18 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
 
       <div className="saas-divider" aria-hidden="true" />
 
-      {/* 4 Subjects Overview */}
+      {/* 3 Subjects Overview */}
       <section className="space-y-4">
         <div className="flex items-baseline justify-between gap-2">
           <h2 className="font-display text-lg sm:text-xl font-bold text-white">
             Daftar Mata Pelajaran
           </h2>
           <span className="text-xs font-mono-num" style={{ color: 'var(--ink-dim)' }}>
-            4 Mapel Aktif
+            {SUBJECTS.length} Mapel Aktif
           </span>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {SUBJECTS.map((subj, idx) => {
             const Icon = getIcon(subj.id);
             const counts = countQuestionsBySubject(subj.id);
@@ -165,7 +166,10 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
                       {subj.description}
                     </p>
                   </div>
-                  <p className="text-[11px] font-mono-num pt-2 border-t border-white/[0.06]" style={{ color: 'var(--ink-dim)' }}>
+                  <p
+                    className="text-[11px] font-mono-num pt-2 border-t border-white/[0.06]"
+                    style={{ color: 'var(--ink-dim)' }}
+                  >
                     {counts.mc} PG · {counts.short} Isian · {counts.essay} Uraian · {counts.total} Soal
                   </p>
                 </article>
