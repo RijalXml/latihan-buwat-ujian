@@ -1,6 +1,6 @@
 {
   "name": "Latihan ASAS Kelas 7",
-  "description": "Website kuis latihan ujian ASAS Kelas 7 SMP/MTs untuk Fiqih dan IPA sesuai kisi-kisi dengan pemutar musik dan leaderboard real-time.",
+  "description": "Dashboard latihan ujian ASAS Kelas 7 SMP/MTs untuk Bahasa Inggris, Akidah Akhlak, Seni Budaya, dan Seni Rupa sesuai kisi-kisi dengan pemutar musik dan peringkat real-time.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

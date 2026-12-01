@@ -6,19 +6,20 @@ interface ScrollRevealProps {
   delayMs?: number;
 }
 
+/**
+ * Bidirectional viewport reveal: triggers smoothly when scrolling down or back up.
+ */
 export const ScrollReveal: React.FC<ScrollRevealProps> = ({
   children,
   className = '',
   delayMs = 0,
 }) => {
   const ref = useRef<HTMLDivElement>(null);
-  const [visible, setVisible] = useState(false);
+  const [visible, setVisible] = useState(true);
 
   useEffect(() => {
     const el = ref.current;
-    if (!el) return;
-
-    if (typeof IntersectionObserver === 'undefined') {
+    if (!el || typeof IntersectionObserver === 'undefined') {
       setVisible(true);
       return;
     }
@@ -26,13 +27,10 @@ export const ScrollReveal: React.FC<ScrollRevealProps> = ({
     const observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            setVisible(true);
-            observer.unobserve(entry.target);
-          }
+          setVisible(entry.isIntersecting);
         });
       },
-      { threshold: 0.08, rootMargin: '0px 0px -24px 0px' }
+      { threshold: 0.02, rootMargin: '60px 0px -10px 0px' }
     );
 
     observer.observe(el);
@@ -43,7 +41,7 @@ export const ScrollReveal: React.FC<ScrollRevealProps> = ({
     <div
       ref={ref}
       className={`scroll-reveal ${visible ? 'is-visible' : ''} ${className}`}
-      style={{ transitionDelay: `${delayMs}ms` }}
+      style={{ transitionDelay: visible ? `${delayMs}ms` : '0ms' }}
     >
       {children}
     </div>

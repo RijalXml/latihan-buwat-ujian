@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight, CheckCircle2, Clock, XCircle } from 'lucide-react';
-import { SUBJECTS } from '../data/questions';
+import { SUBJECTS } from '../data/subjects';
 import {
   ActiveQuestion,
   AnswerRecord,
@@ -26,88 +26,82 @@ interface QuizScreenProps {
 const QuestionVisual: React.FC<{
   visualType: NonNullable<MultipleChoiceQuestion['visualType']>;
 }> = ({ visualType }) => {
-  if (visualType === 'lab-beaker') {
+  if (visualType === 'komposisi-simetris') {
     return (
-      <div
-        className="p-4 rounded-xl border-2 border-[var(--border-ink)] flex items-center justify-center"
-        style={{ backgroundColor: 'var(--glass-subtle)' }}
-      >
-        <svg viewBox="0 0 180 120" className="w-40 h-28" aria-label="Ilustrasi gelas ukur berskala">
-          <rect x="68" y="14" width="44" height="84" rx="4" fill="none" stroke="currentColor" strokeWidth="3" />
-          <line x1="56" y1="98" x2="124" y2="98" stroke="currentColor" strokeWidth="4" />
-          <rect x="70" y="54" width="40" height="42" fill="var(--accent-navy)" opacity="0.45" />
-          <line x1="72" y1="28" x2="86" y2="28" stroke="currentColor" strokeWidth="2" />
-          <line x1="72" y1="42" x2="82" y2="42" stroke="currentColor" strokeWidth="2" />
-          <line x1="72" y1="56" x2="86" y2="56" stroke="currentColor" strokeWidth="2" />
-          <line x1="72" y1="70" x2="82" y2="70" stroke="currentColor" strokeWidth="2" />
-          <line x1="72" y1="84" x2="86" y2="84" stroke="currentColor" strokeWidth="2" />
-        </svg>
-      </div>
-    );
-  }
-
-  if (visualType === 'lab-hazard') {
-    return (
-      <div
-        className="p-4 rounded-xl border-2 border-[var(--border-ink)] flex items-center justify-center"
-        style={{ backgroundColor: 'var(--glass-subtle)' }}
-      >
-        <svg viewBox="0 0 120 120" className="w-28 h-28" aria-label="Simbol bahaya nyala api">
-          <polygon
-            points="60,10 110,60 60,110 10,60"
-            fill="var(--accent-brass)"
-            stroke="currentColor"
-            strokeWidth="3.5"
+      <div className="p-4 rounded-xl border border-white/[0.08] bg-black/40 flex flex-col items-center gap-2">
+        <svg
+          viewBox="0 0 220 110"
+          className="w-52 h-24"
+          aria-label="Ilustrasi komposisi simetris dengan sumbu tengah seimbang kiri dan kanan"
+        >
+          <line
+            x1="110"
+            y1="10"
+            x2="110"
+            y2="100"
+            stroke="#8197ff"
+            strokeWidth="1.5"
+            strokeDasharray="4 4"
           />
-          <path
-            d="M60 32 C68 45, 76 52, 72 68 C70 76, 65 82, 60 82 C52 82, 46 75, 48 64 C50 55, 56 48, 60 32 Z"
-            fill="var(--accent-crimson)"
-            stroke="#181411"
-            strokeWidth="2"
-          />
+          <rect x="28" y="32" width="44" height="44" rx="6" fill="rgba(79,110,247,0.35)" stroke="#8197ff" strokeWidth="2" />
+          <circle cx="88" cy="54" r="12" fill="rgba(245,158,11,0.35)" stroke="#fbbf24" strokeWidth="2" />
+          <circle cx="132" cy="54" r="12" fill="rgba(245,158,11,0.35)" stroke="#fbbf24" strokeWidth="2" />
+          <rect x="148" y="32" width="44" height="44" rx="6" fill="rgba(79,110,247,0.35)" stroke="#8197ff" strokeWidth="2" />
         </svg>
-      </div>
-    );
-  }
-
-  if (visualType === 'oil-drop-glbb') {
-    return (
-      <div
-        className="p-4 rounded-xl border-2 border-[var(--border-ink)] space-y-2"
-        style={{ backgroundColor: 'var(--glass-subtle)' }}
-      >
-        <p className="text-[11px] font-mono-num text-center opacity-80">
-          Arah Gerak Mobil →
+        <p className="text-[11px] font-mono-num" style={{ color: 'var(--ink-dim)' }}>
+          Sisi kiri dan kanan memiliki bentuk &amp; jarak identik terhadap sumbu tengah
         </p>
-        <svg viewBox="0 0 320 44" className="w-full h-11" aria-label="Pola tetesan oli makin renggang ke kanan">
-          <line x1="12" y1="22" x2="308" y2="22" stroke="currentColor" strokeWidth="1.5" strokeDasharray="4 4" opacity="0.45" />
-          <circle cx="24" cy="22" r="5" fill="var(--accent-brass)" stroke="currentColor" strokeWidth="2" />
-          <circle cx="42" cy="22" r="5" fill="var(--accent-brass)" stroke="currentColor" strokeWidth="2" />
-          <circle cx="70" cy="22" r="5" fill="var(--accent-brass)" stroke="currentColor" strokeWidth="2" />
-          <circle cx="114" cy="22" r="5" fill="var(--accent-brass)" stroke="currentColor" strokeWidth="2" />
-          <circle cx="182" cy="22" r="5" fill="var(--accent-brass)" stroke="currentColor" strokeWidth="2" />
-          <circle cx="282" cy="22" r="5" fill="var(--accent-brass)" stroke="currentColor" strokeWidth="2" />
-        </svg>
       </div>
     );
   }
 
-  if (visualType === 'musschenbroek') {
+  if (visualType === 'komposisi-asimetris') {
     return (
-      <div
-        className="p-4 rounded-xl border-2 border-[var(--border-ink)] flex items-center justify-center"
-        style={{ backgroundColor: 'var(--glass-subtle)' }}
-      >
-        <svg viewBox="0 0 240 100" className="w-56 h-24" aria-label="Skema alat Musschenbroek dengan tiga batang logam">
-          <rect x="20" y="78" width="200" height="8" fill="currentColor" opacity="0.6" />
-          <rect x="30" y="20" width="12" height="58" fill="currentColor" opacity="0.8" />
-          <line x1="42" y1="30" x2="170" y2="30" stroke="var(--accent-brass)" strokeWidth="4" />
-          <line x1="42" y1="45" x2="170" y2="45" stroke="var(--accent-crimson)" strokeWidth="4" />
-          <line x1="42" y1="60" x2="170" y2="60" stroke="var(--accent-navy)" strokeWidth="4" />
-          <line x1="170" y1="30" x2="195" y2="14" stroke="currentColor" strokeWidth="2.5" />
-          <line x1="170" y1="45" x2="205" y2="32" stroke="currentColor" strokeWidth="2.5" />
-          <line x1="170" y1="60" x2="188" y2="52" stroke="currentColor" strokeWidth="2.5" />
+      <div className="p-4 rounded-xl border border-white/[0.08] bg-black/40 flex flex-col items-center gap-2">
+        <svg
+          viewBox="0 0 220 110"
+          className="w-52 h-24"
+          aria-label="Ilustrasi komposisi asimetris dengan objek berbeda ukuran namun tetap seimbang"
+        >
+          <line
+            x1="110"
+            y1="10"
+            x2="110"
+            y2="100"
+            stroke="#6b7280"
+            strokeWidth="1.2"
+            strokeDasharray="4 4"
+          />
+          <circle cx="58" cy="56" r="26" fill="rgba(244,63,94,0.3)" stroke="#fb7185" strokeWidth="2" />
+          <rect x="132" y="24" width="24" height="24" rx="4" fill="rgba(79,110,247,0.35)" stroke="#8197ff" strokeWidth="2" />
+          <rect x="166" y="42" width="22" height="22" rx="4" fill="rgba(16,185,129,0.3)" stroke="#34d399" strokeWidth="2" />
+          <circle cx="152" cy="78" r="10" fill="rgba(245,158,11,0.35)" stroke="#fbbf24" strokeWidth="2" />
         </svg>
+        <p className="text-[11px] font-mono-num" style={{ color: 'var(--ink-dim)' }}>
+          Ukuran dan susunan objek berbeda di kiri dan kanan, tetap terasa seimbang
+        </p>
+      </div>
+    );
+  }
+
+  if (visualType === 'roda-warna') {
+    return (
+      <div className="p-4 rounded-xl border border-white/[0.08] bg-black/40 flex flex-col items-center gap-2">
+        <svg
+          viewBox="0 0 200 120"
+          className="w-48 h-28"
+          aria-label="Diagram pencampuran warna primer merah, kuning, dan biru"
+        >
+          <circle cx="75" cy="48" r="24" fill="rgba(239,68,68,0.6)" stroke="#fca5a5" strokeWidth="1.5" />
+          <circle cx="125" cy="48" r="24" fill="rgba(59,130,246,0.6)" stroke="#93c5fd" strokeWidth="1.5" />
+          <circle cx="100" cy="76" r="24" fill="rgba(245,158,11,0.6)" stroke="#fcd34d" strokeWidth="1.5" />
+          <text x="58" y="42" fill="#ffffff" fontSize="9" fontWeight="bold">Merah</text>
+          <text x="114" y="42" fill="#ffffff" fontSize="9" fontWeight="bold">Biru</text>
+          <text x="86" y="88" fill="#ffffff" fontSize="9" fontWeight="bold">Kuning</text>
+        </svg>
+        <p className="text-[11px] font-mono-num" style={{ color: 'var(--ink-dim)' }}>
+          Tiga warna dasar (primer): Merah · Kuning · Biru
+        </p>
       </div>
     );
   }
@@ -139,8 +133,10 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
 
   const currentQuestion = questions[currentIndex];
   const totalQuestions = questions.length;
+  const correctSoFar = answers.filter((a) => a.isCorrect).length;
+  const wrongSoFar = answers.length - correctSoFar;
   const progressPercent = Math.round(
-    ((currentIndex + (isSubmitted ? 1 : 0)) / totalQuestions) * 100
+    ((currentIndex + (isSubmitted ? 1 : 0)) / Math.max(1, totalQuestions)) * 100
   );
 
   useEffect(() => {
@@ -243,25 +239,30 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
         : 'Uraian';
 
   return (
-    <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+    <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-5">
       {/* Top Status & Progress Bar */}
-      <div className="nb-card p-4 sm:p-5 space-y-3">
+      <div className="saas-card p-4 sm:p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-0.5">
-            <p className="text-xs font-semibold" style={{ color: 'var(--ink-muted)' }}>
+            <p className="text-xs font-medium" style={{ color: 'var(--ink-muted)' }}>
               {subjectInfo.name} {isAdmin ? '· Mode Uji Coba Admin' : ''}
             </p>
-            <p className="font-academy text-lg sm:text-xl font-bold font-mono-num">
-              Soal {String(currentIndex + 1).padStart(2, '0')} / {totalQuestions}
-            </p>
+            <div className="flex items-center gap-3">
+              <p className="font-display text-lg sm:text-xl font-bold font-mono-num text-white">
+                Soal {String(currentIndex + 1).padStart(2, '0')} / {totalQuestions}
+              </p>
+              <span className="text-xs font-mono-num" style={{ color: 'var(--ok-ink)' }}>
+                {correctSoFar} Benar
+              </span>
+              <span className="text-xs font-mono-num" style={{ color: 'var(--err-ink)' }}>
+                {wrongSoFar} Salah
+              </span>
+            </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
-            <div
-              className="px-3 py-1.5 rounded-xl border-2 border-[var(--border-ink)] text-xs font-bold font-mono-num flex items-center gap-1.5"
-              style={{ backgroundColor: 'var(--glass-subtle)' }}
-            >
-              <Clock className="w-3.5 h-3.5" aria-hidden="true" />
+          <div className="flex items-center gap-2">
+            <div className="px-3 py-1.5 rounded-lg border border-white/[0.08] bg-black/30 text-xs font-semibold font-mono-num flex items-center gap-1.5 text-white">
+              <Clock className="w-3.5 h-3.5 text-white/70" aria-hidden="true" />
               <span>{formatDuration(elapsedSeconds)}</span>
             </div>
 
@@ -269,20 +270,20 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
               <button
                 type="button"
                 onClick={() => setConfirmExit(true)}
-                className="nb-btn px-3.5 py-1.5 text-xs font-bold"
-                style={{ backgroundColor: 'var(--glass-subtle)', color: 'var(--ink)' }}
+                className="saas-btn saas-btn-ghost px-3 py-1.5 text-xs font-semibold"
               >
                 Keluar
               </button>
             ) : (
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={onExit}
-                  className="nb-btn px-3.5 py-1.5 text-xs font-bold"
+                  className="saas-btn px-3 py-1.5 text-xs font-semibold"
                   style={{
-                    backgroundColor: 'var(--accent-crimson)',
-                    color: 'var(--accent-crimson-ink)',
+                    backgroundColor: 'var(--err-bg)',
+                    color: 'var(--err-ink)',
+                    borderColor: 'var(--err-border)',
                   }}
                 >
                   Ya, Keluar
@@ -290,8 +291,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                 <button
                   type="button"
                   onClick={() => setConfirmExit(false)}
-                  className="nb-btn px-3.5 py-1.5 text-xs font-bold"
-                  style={{ backgroundColor: 'var(--glass-subtle)', color: 'var(--ink)' }}
+                  className="saas-btn saas-btn-ghost px-3 py-1.5 text-xs font-semibold"
                 >
                   Batal
                 </button>
@@ -302,36 +302,42 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
 
         {/* Progress Bar */}
         <div
-          className="w-full h-3.5 rounded-lg border-2 border-[var(--border-ink)] overflow-hidden"
-          style={{ backgroundColor: 'var(--glass-subtle)' }}
+          className="w-full h-2 rounded-full bg-white/[0.06] overflow-hidden"
           role="progressbar"
           aria-valuenow={progressPercent}
           aria-valuemin={0}
           aria-valuemax={100}
         >
           <div
-            className="h-full transition-all duration-200"
+            className="h-full rounded-full transition-all duration-200"
             style={{
               width: `${progressPercent}%`,
-              backgroundColor:
-                subjectInfo.accentColor === 'blue'
-                  ? 'var(--accent-navy)'
-                  : 'var(--accent-crimson)',
+              backgroundColor: 'var(--accent-primary)',
             }}
           />
         </div>
       </div>
 
       {/* Question Card */}
-      <article className="nb-card-elevated p-5 sm:p-8 space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
-          <span style={{ color: 'var(--accent-brass)' }}>{typeLabel}</span>
-          <span style={{ color: 'var(--ink-muted)' }}>Materi: {currentQuestion.topic}</span>
+      <article className="saas-card-elevated p-5 sm:p-7 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-medium">
+          <span style={{ color: '#8197ff' }}>{typeLabel}</span>
+          <span style={{ color: 'var(--ink-muted)' }}>Topik: {currentQuestion.topic}</span>
         </div>
 
-        <h2 className="text-base sm:text-lg font-semibold leading-relaxed whitespace-pre-line">
+        <h2 className="text-base sm:text-lg font-semibold text-white leading-relaxed whitespace-pre-line">
           {currentQuestion.prompt}
         </h2>
+
+        {currentQuestion.type === 'multiple-choice' && currentQuestion.arabicText && (
+          <p
+            dir="rtl"
+            lang="ar"
+            className="p-4 rounded-xl border border-white/[0.08] bg-black/40 text-right text-lg sm:text-xl leading-loose text-white"
+          >
+            {currentQuestion.arabicText}
+          </p>
+        )}
 
         {currentQuestion.type === 'multiple-choice' && currentQuestion.visualType && (
           <QuestionVisual visualType={currentQuestion.visualType} />
@@ -339,20 +345,24 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
 
         {/* Multiple Choice Options */}
         {currentQuestion.type === 'multiple-choice' && (
-          <div className="space-y-3" role="radiogroup" aria-label="Pilihan jawaban">
+          <div className="space-y-2.5" role="radiogroup" aria-label="Pilihan jawaban">
             {currentQuestion.shuffledOptions.map((option, idx) => {
               const letter = getOptionLetter(idx);
               const isSelected = selectedOption?.id === option.id;
               const showAsCorrect = isSubmitted && option.isCorrect;
               const showAsWrong = isSubmitted && isSelected && !option.isCorrect;
 
-              let bg = 'var(--glass-subtle)';
+              let bg = 'rgba(255, 255, 255, 0.03)';
+              let border = 'var(--border-subtle)';
               let fg = 'var(--ink)';
+
               if (showAsCorrect) {
                 bg = 'var(--ok-bg)';
+                border = 'var(--ok-border)';
                 fg = 'var(--ok-ink)';
               } else if (showAsWrong) {
                 bg = 'var(--err-bg)';
+                border = 'var(--err-border)';
                 fg = 'var(--err-ink)';
               }
 
@@ -362,27 +372,28 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                   type="button"
                   disabled={isSubmitted}
                   onClick={() => handleSelectMCOption(option, idx)}
-                  className="nb-btn w-full text-left p-3.5 sm:p-4 flex items-start gap-3.5 text-sm sm:text-base"
-                  style={{ backgroundColor: bg, color: fg }}
+                  className="saas-btn w-full text-left p-3.5 sm:p-4 flex items-start gap-3.5 text-sm sm:text-base"
+                  style={{ backgroundColor: bg, borderColor: border, color: fg }}
                 >
                   <span
-                    className="w-7 h-7 shrink-0 rounded-lg border-2 border-current flex items-center justify-center font-mono-num font-bold text-xs sm:text-sm"
+                    className="w-7 h-7 shrink-0 rounded-lg border flex items-center justify-center font-mono-num font-bold text-xs"
                     style={{
                       backgroundColor: showAsCorrect
                         ? 'var(--ok-ink)'
                         : showAsWrong
                           ? 'var(--err-ink)'
-                          : 'var(--bg-canvas)',
-                      color: showAsCorrect
-                        ? 'var(--ok-bg)'
+                          : 'rgba(255,255,255,0.05)',
+                      borderColor: showAsCorrect
+                        ? 'var(--ok-border)'
                         : showAsWrong
-                          ? 'var(--err-bg)'
-                          : 'var(--ink)',
+                          ? 'var(--err-border)'
+                          : 'var(--border-hover)',
+                      color: showAsCorrect || showAsWrong ? '#080808' : '#ffffff',
                     }}
                   >
                     {letter}
                   </span>
-                  <span className="flex-1 leading-snug pt-0.5 font-semibold">{option.text}</span>
+                  <span className="flex-1 leading-snug pt-0.5 font-medium">{option.text}</span>
                   {showAsCorrect && (
                     <CheckCircle2 className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
                   )}
@@ -405,7 +416,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
             )}
 
             {currentQuestion.type === 'short-answer' ? (
-              <div className="flex flex-col sm:flex-row gap-3">
+              <div className="flex flex-col sm:flex-row gap-2.5">
                 <input
                   ref={shortInputRef}
                   type="text"
@@ -416,16 +427,12 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                     if (inputError) setInputError('');
                   }}
                   placeholder="Ketik jawaban singkatmu di sini..."
-                  className="nb-input flex-1 px-4 py-3 text-base font-semibold"
+                  className="saas-input flex-1 px-4 py-2.5 text-sm sm:text-base font-medium"
                 />
                 {!isSubmitted && (
                   <button
                     type="submit"
-                    className="nb-btn px-5 py-3 font-bold text-sm whitespace-nowrap shrink-0"
-                    style={{
-                      backgroundColor: 'var(--accent-navy)',
-                      color: 'var(--accent-navy-ink)',
-                    }}
+                    className="saas-btn saas-btn-primary px-5 py-2.5 font-semibold text-sm whitespace-nowrap shrink-0"
                   >
                     Periksa Jawaban
                   </button>
@@ -442,17 +449,13 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                     setTextInput(e.target.value);
                     if (inputError) setInputError('');
                   }}
-                  placeholder="Tuliskan jawaban uraian secara lengkap beserta langkah atau poin utamanya..."
-                  className="nb-input w-full px-4 py-3 text-sm sm:text-base font-medium resize-y"
+                  placeholder="Tuliskan jawaban uraian secara lengkap beserta poin utamanya..."
+                  className="saas-input w-full px-4 py-3 text-sm sm:text-base font-medium resize-y"
                 />
                 {!isSubmitted && (
                   <button
                     type="submit"
-                    className="nb-btn px-5 py-3 font-bold text-sm whitespace-nowrap"
-                    style={{
-                      backgroundColor: 'var(--accent-navy)',
-                      color: 'var(--accent-navy-ink)',
-                    }}
+                    className="saas-btn saas-btn-primary px-5 py-2.5 font-semibold text-sm whitespace-nowrap"
                   >
                     Periksa Uraian
                   </button>
@@ -463,8 +466,12 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
             {inputError && (
               <p
                 role="alert"
-                className="text-xs font-bold px-3.5 py-2 rounded-xl border-2 border-current inline-block"
-                style={{ backgroundColor: 'var(--err-bg)', color: 'var(--err-ink)' }}
+                className="text-xs font-medium px-3 py-2 rounded-lg border inline-block"
+                style={{
+                  backgroundColor: 'var(--err-bg)',
+                  color: 'var(--err-ink)',
+                  borderColor: 'var(--err-border)',
+                }}
               >
                 {inputError}
               </p>
@@ -475,14 +482,15 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
         {/* Immediate Feedback & Explanation */}
         {isSubmitted && (
           <div
-            className="p-4 sm:p-5 rounded-xl border-[2.5px] border-current space-y-3"
+            className="p-4 sm:p-5 rounded-xl border space-y-3"
             style={{
               backgroundColor: currentIsCorrect ? 'var(--ok-bg)' : 'var(--err-bg)',
+              borderColor: currentIsCorrect ? 'var(--ok-border)' : 'var(--err-border)',
               color: currentIsCorrect ? 'var(--ok-ink)' : 'var(--err-ink)',
             }}
             role="status"
           >
-            <div className="flex items-center gap-2 font-academy text-lg sm:text-xl font-bold">
+            <div className="flex items-center gap-2 font-display text-base sm:text-lg font-bold">
               {currentIsCorrect ? (
                 <>
                   <CheckCircle2 className="w-5 h-5 shrink-0" aria-hidden="true" />
@@ -497,29 +505,25 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
             </div>
 
             {currentQuestion.type !== 'multiple-choice' && (
-              <p className="text-xs sm:text-sm font-bold leading-relaxed">
+              <p className="text-xs sm:text-sm font-semibold leading-relaxed">
                 Kunci / Poin Jawaban: {currentQuestion.displayAnswer}
               </p>
             )}
 
-            <p className="text-xs sm:text-sm leading-relaxed">
-              <strong className="font-bold">Penjelasan: </strong>
+            <p className="text-xs sm:text-sm leading-relaxed text-white/90">
+              <strong className="font-semibold text-white">Pembahasan: </strong>
               {currentQuestion.explanation}
             </p>
 
-            <div className="pt-2">
+            <div className="pt-1">
               <button
                 type="button"
                 onClick={handleNext}
-                className="nb-btn px-5 py-3 font-bold text-sm flex items-center gap-2 whitespace-nowrap"
-                style={{
-                  backgroundColor: 'var(--accent-brass)',
-                  color: 'var(--accent-brass-ink)',
-                }}
+                className="saas-btn saas-btn-primary px-5 py-2.5 font-semibold text-xs sm:text-sm flex items-center gap-2 whitespace-nowrap"
               >
                 <span>
                   {currentIndex + 1 >= totalQuestions
-                    ? 'Selesai & Lihat Skor'
+                    ? 'Selesai & Lihat Nilai'
                     : 'Soal Berikutnya'}
                 </span>
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />

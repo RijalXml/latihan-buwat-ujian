@@ -1,6 +1,8 @@
-export type SubjectId = 'fiqih' | 'ipa';
+export type SubjectId = 'bahasa-inggris' | 'akidah-akhlak' | 'seni-budaya' | 'seni-rupa';
 
 export type QuestionType = 'multiple-choice' | 'short-answer' | 'essay';
+
+export type QuizMode = 'mc-only' | 'full';
 
 export interface MCOption {
   id: string;
@@ -15,7 +17,7 @@ export interface MultipleChoiceQuestion {
   topic: string;
   prompt: string;
   arabicText?: string;
-  visualType?: 'lab-beaker' | 'lab-hazard' | 'oil-drop-glb' | 'oil-drop-glbb' | 'musschenbroek';
+  visualType?: 'komposisi-simetris' | 'komposisi-asimetris' | 'roda-warna';
   options: MCOption[];
   explanation: string;
 }
@@ -77,11 +79,24 @@ export interface QuizAttempt {
   answers: AnswerRecord[];
 }
 
+export interface LocalSubjectProgress {
+  subjectId: SubjectId;
+  bestScore: number;
+  lastScore: number;
+  lastCorrect: number;
+  lastWrong: number;
+  lastTotal: number;
+  attemptsCount: number;
+  lastMode: QuizMode;
+  updatedAtMs: number;
+}
+
 export interface SubjectInfo {
   id: SubjectId;
   name: string;
   shortName: string;
   subtitle: string;
+  description: string;
   topics: string[];
-  accentColor: 'red' | 'blue';
+  accentColor: 'indigo' | 'emerald' | 'amber' | 'rose';
 }

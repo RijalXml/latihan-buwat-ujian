@@ -12,10 +12,22 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../firebase';
-import { AnswerRecord, QuizAttempt, SubjectId } from '../types/quiz';
+import {
+  AnswerRecord,
+  LocalSubjectProgress,
+  QuizAttempt,
+  QuizMode,
+  SubjectId,
+} from '../types/quiz';
 
 const COLLECTION_NAME = 'attempts';
-const VALID_SUBJECT_IDS: SubjectId[] = ['fiqih', 'ipa'];
+const VALID_SUBJECT_IDS: SubjectId[] = [
+  'bahasa-inggris',
+  'akidah-akhlak',
+  'seni-budaya',
+  'seni-rupa',
+];
+const LOCAL_PROGRESS_KEY = 'asas7_local_progress_v2';
 
 function generateSafeAttemptId(): string {
   const rand = Math.random().toString(36).slice(2, 10);
@@ -38,7 +50,6 @@ export async function saveQuizAttempt(input: SaveAttemptInput): Promise<string> 
   const attemptId = generateSafeAttemptId();
   const docPath = `${COLLECTION_NAME}/${attemptId}`;
 
-  // Volumetric & structural defensive sanitization matching firebase-blueprint.json
   const safeName = input.studentName.trim().slice(0, 40) || 'Peserta';
   const safeSubjectName = input.subjectName.trim().slice(0, 60);
   const safeTotal = Math.max(1, Math.min(100, Math.round(input.totalQuestions)));
@@ -157,5 +168,62 @@ export async function resetLeaderboard(subjectId?: SubjectId): Promise<number> {
     return docs.length;
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, COLLECTION_NAME);
+  }
+}
+
+function getUserProgressKey(studentName: string): string {
+  return studentName.trim().toLowerCase() || 'guest';
+}
+
+export function loadLocalProgress(
+  studentName: string
+): Partial<Record<SubjectId, LocalSubjectProgress>> {
+  try {
+    const raw = localStorage.getItem(LOCAL_PROGRESS_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    const userKey = getUserProgressKey(studentName);
+    return parsed?.[userKey] && typeof parsed[userKey] === 'object' ? parsed[userKey] : {};
+  } catch {
+    return {};
+  }
+}
+
+export function saveLocalProgress(
+  studentName: string,
+  subjectId: SubjectId,
+  score: number,
+  correctCount: number,
+  totalQuestions: number,
+  mode: QuizMode
+): Partial<Record<SubjectId, LocalSubjectProgress>> {
+  try {
+    const raw = localStorage.getItem(LOCAL_PROGRESS_KEY);
+    const allUsers = raw ? JSON.parse(raw) : {};
+    const userKey = getUserProgressKey(studentName);
+    const existingMap: Partial<Record<SubjectId, LocalSubjectProgress>> =
+      allUsers?.[userKey] && typeof allUsers[userKey] === 'object' ? allUsers[userKey] : {};
+    const prev = existingMap[subjectId];
+
+    const updated: LocalSubjectProgress = {
+      subjectId,
+      bestScore: prev ? Math.max(prev.bestScore, score) : score,
+      lastScore: score,
+      lastCorrect: correctCount,
+      lastWrong: Math.max(0, totalQuestions - correctCount),
+      lastTotal: totalQuestions,
+      attemptsCount: (prev?.attemptsCount ?? 0) + 1,
+      lastMode: mode,
+      updatedAtMs: Date.now(),
+    };
+
+    const nextUserMap = { ...existingMap, [subjectId]: updated };
+    localStorage.setItem(
+      LOCAL_PROGRESS_KEY,
+      JSON.stringify({ ...allUsers, [userKey]: nextUserMap })
+    );
+    return nextUserMap;
+  } catch {
+    return {};
   }
 }

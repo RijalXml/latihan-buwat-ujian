@@ -3,13 +3,14 @@ import {
   ActiveQuestion,
   EssayQuestion,
   Question,
+  QuizMode,
   ShuffledMCQuestion,
   SubjectId,
 } from '../types/quiz';
 
 /**
  * Fisher-Yates (Knuth) unbiased shuffle on a cloned array.
- * Guarantees random distribution across A/B/C/D on every quiz run.
+ * Guarantees random order for questions and A/B/C/D options on every quiz run.
  */
 export function shuffleArray<T>(items: readonly T[]): T[] {
   const arr = [...items];
@@ -22,19 +23,32 @@ export function shuffleArray<T>(items: readonly T[]): T[] {
 
 /**
  * Builds a complete quiz session for the chosen subject:
- * - Multiple-choice questions have their options freshly shuffled every time.
- * - Followed by short-answer questions, then essay (uraian) questions.
+ * - Shuffles question order AND shuffles A/B/C/D options on every run.
+ * - Supports 'mc-only' (PG A-D only) or 'full' (PG + Isian + Uraian sesuai kisi-kisi).
  */
-export function buildQuizSession(subjectId: SubjectId): ActiveQuestion[] {
+export function buildQuizSession(
+  subjectId: SubjectId,
+  mode: QuizMode = 'full'
+): ActiveQuestion[] {
   const subjectQuestions = QUESTIONS.filter((q) => q.subjectId === subjectId);
-  const mcQuestions = subjectQuestions.filter((q) => q.type === 'multiple-choice');
-  const shortQuestions = subjectQuestions.filter((q) => q.type === 'short-answer');
-  const essayQuestions = subjectQuestions.filter((q) => q.type === 'essay');
+  const mcQuestions = shuffleArray(
+    subjectQuestions.filter((q) => q.type === 'multiple-choice')
+  );
+  const shortQuestions = shuffleArray(
+    subjectQuestions.filter((q) => q.type === 'short-answer')
+  );
+  const essayQuestions = shuffleArray(
+    subjectQuestions.filter((q) => q.type === 'essay')
+  );
 
   const shuffledMC: ShuffledMCQuestion[] = mcQuestions.map((q) => ({
     ...q,
     shuffledOptions: shuffleArray(q.options),
   }));
+
+  if (mode === 'mc-only') {
+    return shuffledMC;
+  }
 
   return [...shuffledMC, ...shortQuestions, ...essayQuestions];
 }
@@ -60,10 +74,6 @@ export function checkShortAnswer(userInput: string, acceptedAnswers: string[]): 
   });
 }
 
-/**
- * Checks essay (uraian) answers using flexible keyword groups.
- * Each group represents one required concept (matched if any synonym appears).
- */
 export function checkEssayAnswer(
   userInput: string,
   question: Pick<EssayQuestion, 'requiredKeywordGroups' | 'minGroupsToPass'>

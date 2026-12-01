@@ -185,19 +185,16 @@ export const MusicPlayer: React.FC<MusicPlayerProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<PlayerTab>('viral');
 
-  // Viral & Trending tab state
   const [activeCategoryId, setActiveCategoryId] = useState<string>('tiktok-viral');
   const [viralTracks, setViralTracks] = useState<MusicTrack[]>([]);
   const [isLoadingViral, setIsLoadingViral] = useState(false);
   const [viralError, setViralError] = useState('');
 
-  // Search state
   const [searchQuery, setSearchQuery] = useState('TikTok Viral');
   const [searchResults, setSearchResults] = useState<MusicTrack[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [searchError, setSearchError] = useState('');
 
-  // Playback queue state (separated from browse/search lists so browsing doesn't interrupt playlist)
   const [queue, setQueue] = useState<MusicTrack[]>([]);
   const [queueLabel, setQueueLabel] = useState<string>('Viral TikTok');
   const [currentTrackIndex, setCurrentTrackIndex] = useState<number>(-1);
@@ -208,7 +205,6 @@ export const MusicPlayer: React.FC<MusicPlayerProps> = ({
   const [volume, setVolume] = useState(0.85);
   const [playbackStatus, setPlaybackStatus] = useState('');
 
-  // Playlist state
   const [playlists, setPlaylists] = useState<Playlist[]>(() => loadPlaylists());
   const [selectedPlaylistId, setSelectedPlaylistId] = useState<string>(() => {
     const initial = loadPlaylists();
@@ -329,7 +325,6 @@ export const MusicPlayer: React.FC<MusicPlayerProps> = ({
       );
       let combined = primary.tracks;
 
-      // If exact multi-word search yields few tracks, broaden with first keyword so catalog feels complete
       const words = cleaned.split(/\s+/).filter((w) => w.length >= 3);
       if (combined.length < 8 && words.length > 1) {
         try {
@@ -508,7 +503,6 @@ export const MusicPlayer: React.FC<MusicPlayerProps> = ({
     setPlaybackStatus('');
   };
 
-  // Android lockscreen & notification bar integration via Media Session API
   useEffect(() => {
     if (!('mediaSession' in navigator) || !currentTrack) return;
 
@@ -616,11 +610,15 @@ export const MusicPlayer: React.FC<MusicPlayerProps> = ({
         return (
           <div
             key={track.id}
-            className="nb-card p-2 flex items-center gap-2.5"
-            style={{
-              background: active ? 'var(--accent-brass)' : 'var(--glass-subtle)',
-              color: active ? 'var(--accent-brass-ink)' : 'var(--ink)',
-            }}
+            className="saas-card p-2.5 flex items-center gap-2.5"
+            style={
+              active
+                ? {
+                    backgroundColor: 'var(--accent-primary-soft)',
+                    borderColor: 'var(--accent-primary-border)',
+                  }
+                : undefined
+            }
           >
             <button
               type="button"
@@ -633,21 +631,23 @@ export const MusicPlayer: React.FC<MusicPlayerProps> = ({
                   alt={track.title}
                   loading="lazy"
                   referrerPolicy="no-referrer"
-                  className="w-10 h-10 rounded-lg border border-current object-cover shrink-0"
+                  className="w-10 h-10 rounded-lg border border-white/[0.12] object-cover shrink-0"
                 />
               ) : (
-                <div className="w-10 h-10 rounded-lg border border-current flex items-center justify-center shrink-0">
-                  <Disc3 className="w-5 h-5 opacity-75" aria-hidden="true" />
+                <div className="w-10 h-10 rounded-lg border border-white/[0.12] bg-black/40 flex items-center justify-center shrink-0">
+                  <Disc3 className="w-4 h-4 opacity-70" aria-hidden="true" />
                 </div>
               )}
               <div className="min-w-0 flex-1">
-                <p className="text-xs sm:text-sm font-bold truncate">{track.title}</p>
-                <p className="text-[11px] truncate opacity-80">
+                <p className="text-xs sm:text-sm font-semibold text-white truncate">
+                  {track.title}
+                </p>
+                <p className="text-[11px] truncate" style={{ color: 'var(--ink-muted)' }}>
                   {track.artist} ·{' '}
                   <span className="font-mono-num">{formatSec(track.duration)}</span>
                 </p>
               </div>
-              <span className="shrink-0 p-1">
+              <span className="shrink-0 p-1.5 text-white/85">
                 {active && isPlaying ? (
                   <Pause className="w-4 h-4" aria-hidden="true" />
                 ) : (
@@ -661,11 +661,7 @@ export const MusicPlayer: React.FC<MusicPlayerProps> = ({
               onClick={() => setAddingTrack(track)}
               title="Tambahkan ke Playlist"
               aria-label={`Tambahkan ${track.title} ke playlist`}
-              className="nb-btn p-2 shrink-0"
-              style={{
-                backgroundColor: 'var(--bg-canvas)',
-                color: 'var(--ink)',
-              }}
+              className="saas-btn saas-btn-ghost p-2 shrink-0"
             >
               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
@@ -677,7 +673,6 @@ export const MusicPlayer: React.FC<MusicPlayerProps> = ({
 
   return (
     <>
-      {/* Persistent audio element stays alive across dashboard, quiz, leaderboard, and minimized state */}
       <audio
         ref={audioRef}
         preload="metadata"
@@ -703,10 +698,23 @@ export const MusicPlayer: React.FC<MusicPlayerProps> = ({
         }}
       />
 
-      {/* Lightweight Floating Mini Player when modal is minimized and a track is loaded */}
+      {/* Persistent Small Floating Music Button when collapsed & no active track */}
+      {!isOpen && !currentTrack && (
+        <button
+          type="button"
+          onClick={onOpen}
+          aria-label="Buka pemutar musik floating"
+          className="fixed bottom-4 right-4 z-40 saas-btn saas-card-elevated px-3.5 py-2.5 flex items-center gap-2 text-xs font-semibold text-white"
+        >
+          <Music className="w-4 h-4" style={{ color: '#8197ff' }} aria-hidden="true" />
+          <span>Musik</span>
+        </button>
+      )}
+
+      {/* Lightweight Floating Mini Player when minimized and a track is loaded */}
       {!isOpen && currentTrack && (
         <div
-          className="fixed bottom-3 left-3 right-3 sm:left-auto sm:right-5 sm:bottom-5 sm:w-[370px] z-40 nb-card-elevated p-2.5 sm:p-3 flex items-center gap-2.5"
+          className="fixed bottom-3 left-3 right-3 sm:left-auto sm:right-5 sm:bottom-5 sm:w-[360px] z-40 saas-card-elevated p-2.5 flex items-center gap-2.5"
           role="region"
           aria-label="Mini player musik"
         >
@@ -721,19 +729,16 @@ export const MusicPlayer: React.FC<MusicPlayerProps> = ({
                 src={currentTrack.artworkUrl}
                 alt={currentTrack.title}
                 referrerPolicy="no-referrer"
-                className="w-10 h-10 rounded-lg border-2 border-[var(--border-ink)] object-cover shrink-0"
+                className="w-10 h-10 rounded-lg border border-white/[0.12] object-cover shrink-0"
               />
             ) : (
-              <div
-                className="w-10 h-10 rounded-lg border-2 border-[var(--border-ink)] flex items-center justify-center shrink-0"
-                style={{ backgroundColor: 'var(--glass-subtle)' }}
-              >
-                <Disc3 className="w-5 h-5 opacity-75" aria-hidden="true" />
+              <div className="w-10 h-10 rounded-lg border border-white/[0.12] bg-black/40 flex items-center justify-center shrink-0">
+                <Disc3 className="w-4 h-4 opacity-75" aria-hidden="true" />
               </div>
             )}
 
             <div className="min-w-0 flex-1">
-              <p className="text-xs font-bold truncate">{currentTrack.title}</p>
+              <p className="text-xs font-semibold text-white truncate">{currentTrack.title}</p>
               <p className="text-[11px] truncate" style={{ color: 'var(--ink-muted)' }}>
                 {currentTrack.artist} ·{' '}
                 {repeatMode === 'one'
@@ -750,33 +755,27 @@ export const MusicPlayer: React.FC<MusicPlayerProps> = ({
               type="button"
               onClick={togglePlayPause}
               aria-label={isPlaying ? 'Jeda lagu' : 'Putar lagu'}
-              className="nb-btn p-2"
-              style={{
-                backgroundColor: 'var(--accent-brass)',
-                color: 'var(--accent-brass-ink)',
-              }}
+              className="saas-btn saas-btn-primary p-2"
             >
               {isPlaying ? (
-                <Pause className="w-4 h-4" aria-hidden="true" />
+                <Pause className="w-3.5 h-3.5" aria-hidden="true" />
               ) : (
-                <Play className="w-4 h-4" aria-hidden="true" />
+                <Play className="w-3.5 h-3.5" aria-hidden="true" />
               )}
             </button>
             <button
               type="button"
               onClick={handleNext}
               aria-label="Lagu berikutnya"
-              className="nb-btn p-2"
-              style={{ backgroundColor: 'var(--glass-subtle)', color: 'var(--ink)' }}
+              className="saas-btn saas-btn-ghost p-2"
             >
-              <SkipForward className="w-4 h-4" aria-hidden="true" />
+              <SkipForward className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
             <button
               type="button"
               onClick={handleStopAndDismissMini}
               aria-label="Hentikan dan tutup mini player"
-              className="nb-btn p-2"
-              style={{ backgroundColor: 'var(--glass-subtle)', color: 'var(--ink)' }}
+              className="saas-btn saas-btn-ghost p-2"
             >
               <X className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
@@ -784,11 +783,10 @@ export const MusicPlayer: React.FC<MusicPlayerProps> = ({
         </div>
       )}
 
-      {/* Expanded Music Player Modal */}
+      {/* Expanded Floating Music Modal */}
       {isOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
-          style={{ backgroundColor: 'rgba(10, 9, 7, 0.72)' }}
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
           aria-labelledby="music-player-title"
@@ -796,22 +794,15 @@ export const MusicPlayer: React.FC<MusicPlayerProps> = ({
             if (e.target === e.currentTarget) onClose();
           }}
         >
-          <div className="nb-card-elevated w-full sm:max-w-xl h-[92dvh] sm:h-auto sm:max-h-[90vh] flex flex-col overflow-hidden rounded-b-none sm:rounded-2xl">
+          <div className="saas-card-elevated w-full sm:max-w-xl h-[90dvh] sm:h-auto sm:max-h-[88vh] flex flex-col overflow-hidden rounded-b-none sm:rounded-2xl">
             {/* Header */}
-            <div
-              className="px-4 py-3 border-b-2 flex items-center justify-between gap-3 shrink-0"
-              style={{ borderColor: 'var(--border-ink)' }}
-            >
+            <div className="px-4 py-3 border-b border-white/[0.08] flex items-center justify-between gap-3 shrink-0">
               <div className="flex items-center gap-2.5 min-w-0">
-                <Music
-                  className="w-5 h-5 shrink-0"
-                  style={{ color: 'var(--accent-brass)' }}
-                  aria-hidden="true"
-                />
+                <Music className="w-5 h-5 shrink-0" style={{ color: '#8197ff' }} aria-hidden="true" />
                 <div className="min-w-0">
                   <h2
                     id="music-player-title"
-                    className="font-academy text-base sm:text-xl font-bold truncate"
+                    className="font-display text-base sm:text-lg font-bold text-white truncate"
                   >
                     Pemutar Musik Belajar
                   </h2>
@@ -823,55 +814,48 @@ export const MusicPlayer: React.FC<MusicPlayerProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                aria-label="Perkecil pemutar musik"
-                className="nb-btn px-2.5 py-1.5 text-xs font-bold flex items-center gap-1 shrink-0"
-                style={{ backgroundColor: 'var(--glass-subtle)', color: 'var(--ink)' }}
+                aria-label="Tutup atau perkecil pemutar musik"
+                className="saas-btn saas-btn-ghost px-2.5 py-1.5 text-xs font-semibold flex items-center gap-1 shrink-0"
               >
                 <ChevronDown className="w-4 h-4" aria-hidden="true" />
-                <span>Perkecil</span>
+                <span>Tutup</span>
               </button>
             </div>
 
             {/* Now Playing Bar */}
-            <div
-              className="p-3.5 sm:p-4 border-b-2 space-y-2.5 shrink-0"
-              style={{
-                borderColor: 'var(--border-ink)',
-                backgroundColor: 'var(--glass-subtle)',
-              }}
-            >
+            <div className="p-3.5 sm:p-4 border-b border-white/[0.08] bg-black/30 space-y-2.5 shrink-0">
               <div className="flex items-center gap-3">
                 {currentTrack?.artworkUrl ? (
                   <img
                     src={currentTrack.artworkUrl}
                     alt={currentTrack.title}
                     referrerPolicy="no-referrer"
-                    className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl border-2 border-[var(--border-ink)] object-cover shrink-0"
+                    className="w-12 h-12 rounded-xl border border-white/[0.12] object-cover shrink-0"
                   />
                 ) : (
-                  <div
-                    className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl border-2 border-[var(--border-ink)] flex items-center justify-center shrink-0"
-                    style={{ backgroundColor: 'var(--bg-canvas)' }}
-                  >
-                    <Disc3 className="w-6 h-6 opacity-70" aria-hidden="true" />
+                  <div className="w-12 h-12 rounded-xl border border-white/[0.12] bg-white/[0.04] flex items-center justify-center shrink-0">
+                    <Disc3 className="w-5 h-5 opacity-70" aria-hidden="true" />
                   </div>
                 )}
 
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
                     <span
-                      className="text-[10px] font-bold uppercase tracking-wider truncate"
-                      style={{ color: 'var(--accent-brass)' }}
+                      className="text-[10px] font-semibold uppercase tracking-wider truncate"
+                      style={{ color: '#8197ff' }}
                     >
                       {currentTrack ? queueLabel : 'Siap Diputar'}
                     </span>
                     {currentTrack && (
-                      <span className="text-[10px] font-mono-num opacity-75 shrink-0">
+                      <span
+                        className="text-[10px] font-mono-num shrink-0"
+                        style={{ color: 'var(--ink-muted)' }}
+                      >
                         {currentTrackIndex + 1}/{queue.length}
                       </span>
                     )}
                   </div>
-                  <p className="font-bold text-sm truncate">
+                  <p className="font-semibold text-sm text-white truncate">
                     {currentTrack ? currentTrack.title : 'Belum ada lagu diputar'}
                   </p>
                   <p className="text-xs truncate" style={{ color: 'var(--ink-muted)' }}>
@@ -883,7 +867,7 @@ export const MusicPlayer: React.FC<MusicPlayerProps> = ({
               </div>
 
               {/* Scrubber */}
-              <div className="flex items-center gap-2 text-[11px] font-mono-num">
+              <div className="flex items-center gap-2 text-[11px] font-mono-num" style={{ color: 'var(--ink-muted)' }}>
                 <span className="w-10 text-right">{formatSec(currentTime)}</span>
                 <input
                   type="range"
@@ -894,12 +878,12 @@ export const MusicPlayer: React.FC<MusicPlayerProps> = ({
                   onChange={handleSeek}
                   disabled={!currentTrack}
                   aria-label="Progres lagu"
-                  className="flex-1 accent-[var(--accent-brass)] cursor-pointer"
+                  className="flex-1 accent-[#4f6ef7] cursor-pointer"
                 />
                 <span className="w-10">{formatSec(effectiveDuration)}</span>
               </div>
 
-              {/* Primary Playback Controls & Volume */}
+              {/* Controls & Volume */}
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5">
                   <button
@@ -907,8 +891,7 @@ export const MusicPlayer: React.FC<MusicPlayerProps> = ({
                     onClick={handlePrev}
                     disabled={queue.length === 0}
                     aria-label="Lagu sebelumnya"
-                    className="nb-btn p-2"
-                    style={{ backgroundColor: 'var(--bg-canvas)', color: 'var(--ink)' }}
+                    className="saas-btn saas-btn-ghost p-2"
                   >
                     <SkipBack className="w-4 h-4" aria-hidden="true" />
                   </button>
@@ -919,11 +902,7 @@ export const MusicPlayer: React.FC<MusicPlayerProps> = ({
                       queue.length === 0 && viralTracks.length === 0 && searchResults.length === 0
                     }
                     aria-label={isPlaying ? 'Jeda lagu' : 'Putar lagu'}
-                    className="nb-btn px-3.5 py-2 font-bold text-xs flex items-center gap-1.5"
-                    style={{
-                      backgroundColor: 'var(--accent-brass)',
-                      color: 'var(--accent-brass-ink)',
-                    }}
+                    className="saas-btn saas-btn-primary px-3.5 py-2 font-semibold text-xs flex items-center gap-1.5"
                   >
                     {isPlaying ? (
                       <>
@@ -942,15 +921,14 @@ export const MusicPlayer: React.FC<MusicPlayerProps> = ({
                     onClick={handleNext}
                     disabled={queue.length === 0}
                     aria-label="Lagu berikutnya"
-                    className="nb-btn p-2"
-                    style={{ backgroundColor: 'var(--bg-canvas)', color: 'var(--ink)' }}
+                    className="saas-btn saas-btn-ghost p-2"
                   >
                     <SkipForward className="w-4 h-4" aria-hidden="true" />
                   </button>
                 </div>
 
                 <div className="flex items-center gap-1.5">
-                  <Volume2 className="w-4 h-4 opacity-75" aria-hidden="true" />
+                  <Volume2 className="w-4 h-4 opacity-70" aria-hidden="true" />
                   <input
                     type="range"
                     min={0}
@@ -959,40 +937,32 @@ export const MusicPlayer: React.FC<MusicPlayerProps> = ({
                     value={volume}
                     onChange={(e) => setVolume(Number(e.target.value))}
                     aria-label="Volume musik"
-                    className="w-20 accent-[var(--accent-brass)] cursor-pointer"
+                    className="w-20 accent-[#4f6ef7] cursor-pointer"
                   />
                 </div>
               </div>
 
               {/* Repeat Mode Selector */}
               <div className="flex items-center justify-between gap-2 pt-0.5">
-                <span className="text-[11px] font-bold" style={{ color: 'var(--ink-muted)' }}>
+                <span className="text-[11px] font-medium" style={{ color: 'var(--ink-muted)' }}>
                   Mode Putar Ulang:
                 </span>
                 <div className="flex items-center gap-1.5" role="group" aria-label="Mode repeat">
                   <button
                     type="button"
                     onClick={() => setRepeatMode('off')}
-                    className="nb-btn px-2.5 py-1 text-[11px] font-bold"
-                    style={{
-                      backgroundColor:
-                        repeatMode === 'off' ? 'var(--accent-crimson)' : 'var(--bg-canvas)',
-                      color:
-                        repeatMode === 'off' ? 'var(--accent-crimson-ink)' : 'var(--ink)',
-                    }}
+                    className={`saas-btn px-2.5 py-1 text-[11px] font-semibold ${
+                      repeatMode === 'off' ? 'saas-btn-primary' : 'saas-btn-ghost'
+                    }`}
                   >
                     Off
                   </button>
                   <button
                     type="button"
                     onClick={() => setRepeatMode('all')}
-                    className="nb-btn px-2.5 py-1 text-[11px] font-bold flex items-center gap-1"
-                    style={{
-                      backgroundColor:
-                        repeatMode === 'all' ? 'var(--accent-navy)' : 'var(--bg-canvas)',
-                      color:
-                        repeatMode === 'all' ? 'var(--accent-navy-ink)' : 'var(--ink)',
-                    }}
+                    className={`saas-btn px-2.5 py-1 text-[11px] font-semibold flex items-center gap-1 ${
+                      repeatMode === 'all' ? 'saas-btn-primary' : 'saas-btn-ghost'
+                    }`}
                   >
                     <Repeat className="w-3 h-3" aria-hidden="true" />
                     <span>Repeat All</span>
@@ -1000,13 +970,9 @@ export const MusicPlayer: React.FC<MusicPlayerProps> = ({
                   <button
                     type="button"
                     onClick={() => setRepeatMode('one')}
-                    className="nb-btn px-2.5 py-1 text-[11px] font-bold flex items-center gap-1"
-                    style={{
-                      backgroundColor:
-                        repeatMode === 'one' ? 'var(--accent-brass)' : 'var(--bg-canvas)',
-                      color:
-                        repeatMode === 'one' ? 'var(--accent-brass-ink)' : 'var(--ink)',
-                    }}
+                    className={`saas-btn px-2.5 py-1 text-[11px] font-semibold flex items-center gap-1 ${
+                      repeatMode === 'one' ? 'saas-btn-primary' : 'saas-btn-ghost'
+                    }`}
                   >
                     <Repeat1 className="w-3 h-3" aria-hidden="true" />
                     <span>Repeat One</span>
@@ -1017,17 +983,21 @@ export const MusicPlayer: React.FC<MusicPlayerProps> = ({
               {playbackStatus && (
                 <p
                   role="status"
-                  className="text-[11px] font-bold px-2.5 py-1.5 rounded-lg border border-current"
-                  style={{ backgroundColor: 'var(--err-bg)', color: 'var(--err-ink)' }}
+                  className="text-[11px] font-medium px-2.5 py-1.5 rounded-lg border"
+                  style={{
+                    backgroundColor: 'var(--err-bg)',
+                    color: 'var(--err-ink)',
+                    borderColor: 'var(--err-border)',
+                  }}
                 >
                   {playbackStatus}
                 </p>
               )}
             </div>
 
-            {/* 3 Tabs: Viral & Trending | Cari Lagu | Playlist */}
+            {/* 3 Tabs */}
             <div
-              className="px-4 py-2.5 border-b border-current/20 flex items-center gap-1.5 shrink-0"
+              className="px-4 py-2.5 border-b border-white/[0.08] flex items-center gap-1.5 shrink-0"
               role="tablist"
               aria-label="Menu musik"
             >
@@ -1036,12 +1006,9 @@ export const MusicPlayer: React.FC<MusicPlayerProps> = ({
                 role="tab"
                 aria-selected={activeTab === 'viral'}
                 onClick={() => setActiveTab('viral')}
-                className="nb-btn flex-1 py-2 text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 whitespace-nowrap"
-                style={{
-                  backgroundColor:
-                    activeTab === 'viral' ? 'var(--accent-crimson)' : 'var(--glass-subtle)',
-                  color: activeTab === 'viral' ? 'var(--accent-crimson-ink)' : 'var(--ink)',
-                }}
+                className={`saas-btn flex-1 py-2 text-[11px] sm:text-xs font-semibold flex items-center justify-center gap-1 whitespace-nowrap ${
+                  activeTab === 'viral' ? 'saas-btn-primary' : 'saas-btn-ghost'
+                }`}
               >
                 <Flame className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Viral TikTok</span>
@@ -1051,12 +1018,9 @@ export const MusicPlayer: React.FC<MusicPlayerProps> = ({
                 role="tab"
                 aria-selected={activeTab === 'search'}
                 onClick={() => setActiveTab('search')}
-                className="nb-btn flex-1 py-2 text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 whitespace-nowrap"
-                style={{
-                  backgroundColor:
-                    activeTab === 'search' ? 'var(--accent-navy)' : 'var(--glass-subtle)',
-                  color: activeTab === 'search' ? 'var(--accent-navy-ink)' : 'var(--ink)',
-                }}
+                className={`saas-btn flex-1 py-2 text-[11px] sm:text-xs font-semibold flex items-center justify-center gap-1 whitespace-nowrap ${
+                  activeTab === 'search' ? 'saas-btn-primary' : 'saas-btn-ghost'
+                }`}
               >
                 <Search className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Cari Lagu</span>
@@ -1066,12 +1030,9 @@ export const MusicPlayer: React.FC<MusicPlayerProps> = ({
                 role="tab"
                 aria-selected={activeTab === 'playlists'}
                 onClick={() => setActiveTab('playlists')}
-                className="nb-btn flex-1 py-2 text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 whitespace-nowrap"
-                style={{
-                  backgroundColor:
-                    activeTab === 'playlists' ? 'var(--accent-navy)' : 'var(--glass-subtle)',
-                  color: activeTab === 'playlists' ? 'var(--accent-navy-ink)' : 'var(--ink)',
-                }}
+                className={`saas-btn flex-1 py-2 text-[11px] sm:text-xs font-semibold flex items-center justify-center gap-1 whitespace-nowrap ${
+                  activeTab === 'playlists' ? 'saas-btn-primary' : 'saas-btn-ghost'
+                }`}
               >
                 <ListMusic className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Playlist ({playlists.length})</span>
@@ -1082,21 +1043,22 @@ export const MusicPlayer: React.FC<MusicPlayerProps> = ({
             {toastMsg && (
               <div
                 role="status"
-                className="mx-4 mt-2.5 px-3 py-1.5 rounded-lg border-2 border-current text-[11px] font-bold shrink-0"
-                style={{ backgroundColor: 'var(--ok-bg)', color: 'var(--ok-ink)' }}
+                className="mx-4 mt-2.5 px-3 py-1.5 rounded-lg border text-[11px] font-medium shrink-0"
+                style={{
+                  backgroundColor: 'var(--ok-bg)',
+                  color: 'var(--ok-ink)',
+                  borderColor: 'var(--ok-border)',
+                }}
               >
                 {toastMsg}
               </div>
             )}
 
-            {/* Quick Playlist Picker Modal Sheet when adding a track */}
+            {/* Quick Playlist Picker Modal Sheet */}
             {addingTrack && (
-              <div
-                className="mx-4 mt-3 p-3.5 rounded-xl border-2 border-[var(--border-ink)] space-y-2.5 shrink-0"
-                style={{ backgroundColor: 'var(--glass-subtle)' }}
-              >
+              <div className="mx-4 mt-3 p-3.5 rounded-xl border border-white/[0.14] bg-black/40 space-y-2.5 shrink-0">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-xs font-bold truncate">
+                  <p className="text-xs font-semibold text-white truncate">
                     Tambah ke Playlist: {addingTrack.title}
                   </p>
                   <button
@@ -1116,11 +1078,7 @@ export const MusicPlayer: React.FC<MusicPlayerProps> = ({
                         key={pl.id}
                         type="button"
                         onClick={() => handleAddTrackToPlaylist(pl.id, addingTrack)}
-                        className="nb-btn px-2.5 py-1.5 text-[11px] font-bold flex items-center gap-1"
-                        style={{
-                          backgroundColor: 'var(--bg-canvas)',
-                          color: 'var(--ink)',
-                        }}
+                        className="saas-btn saas-btn-ghost px-2.5 py-1.5 text-[11px] font-semibold flex items-center gap-1"
                       >
                         <Plus className="w-3 h-3" aria-hidden="true" />
                         <span>
@@ -1138,15 +1096,11 @@ export const MusicPlayer: React.FC<MusicPlayerProps> = ({
                     value={newPlaylistName}
                     onChange={(e) => setNewPlaylistName(e.target.value)}
                     placeholder="Atau buat playlist baru..."
-                    className="nb-input flex-1 px-3 py-1.5 text-xs font-semibold"
+                    className="saas-input flex-1 px-3 py-1.5 text-xs font-medium"
                   />
                   <button
                     type="submit"
-                    className="nb-btn px-3 py-1.5 text-xs font-bold shrink-0"
-                    style={{
-                      backgroundColor: 'var(--accent-brass)',
-                      color: 'var(--accent-brass-ink)',
-                    }}
+                    className="saas-btn saas-btn-primary px-3 py-1.5 text-xs font-semibold shrink-0"
                   >
                     Buat &amp; Tambah
                   </button>
@@ -1154,10 +1108,10 @@ export const MusicPlayer: React.FC<MusicPlayerProps> = ({
               </div>
             )}
 
-            {/* Tab 1: Viral TikTok & Trending Categories */}
+            {/* Tab 1: Viral TikTok */}
             {activeTab === 'viral' && (
               <div className="flex flex-col flex-1 min-h-0">
-                <div className="px-4 py-2.5 border-b border-current/20 space-y-2 shrink-0">
+                <div className="px-4 py-2.5 border-b border-white/[0.08] space-y-2 shrink-0">
                   <div className="flex flex-wrap gap-1.5">
                     {VIRAL_CATEGORIES.map((cat) => {
                       const active = cat.id === activeCategoryId;
@@ -1166,13 +1120,9 @@ export const MusicPlayer: React.FC<MusicPlayerProps> = ({
                           key={cat.id}
                           type="button"
                           onClick={() => void loadCategory(cat.id)}
-                          className="px-2.5 py-1 rounded-lg border border-[var(--border-ink)] text-[11px] font-bold cursor-pointer"
-                          style={{
-                            backgroundColor: active
-                              ? 'var(--accent-brass)'
-                              : 'var(--glass-subtle)',
-                            color: active ? 'var(--accent-brass-ink)' : 'var(--ink)',
-                          }}
+                          className={`saas-btn px-2.5 py-1 text-[11px] font-semibold ${
+                            active ? 'saas-btn-primary' : 'saas-btn-ghost'
+                          }`}
                         >
                           {cat.label}
                         </button>
@@ -1188,11 +1138,9 @@ export const MusicPlayer: React.FC<MusicPlayerProps> = ({
                     {viralTracks.length > 0 && (
                       <button
                         type="button"
-                        onClick={() =>
-                          void startQueueAt(viralTracks, 0, activeCategory.label)
-                        }
-                        className="font-bold underline underline-offset-2 cursor-pointer"
-                        style={{ color: 'var(--accent-brass)' }}
+                        onClick={() => void startQueueAt(viralTracks, 0, activeCategory.label)}
+                        className="font-semibold hover:underline cursor-pointer"
+                        style={{ color: '#8197ff' }}
                       >
                         Putar Semua
                       </button>
@@ -1204,15 +1152,19 @@ export const MusicPlayer: React.FC<MusicPlayerProps> = ({
                   {viralError && (
                     <p
                       role="alert"
-                      className="text-xs font-bold p-3 rounded-xl border-2 border-current"
-                      style={{ backgroundColor: 'var(--err-bg)', color: 'var(--err-ink)' }}
+                      className="text-xs font-medium p-3 rounded-xl border"
+                      style={{
+                        backgroundColor: 'var(--err-bg)',
+                        color: 'var(--err-ink)',
+                        borderColor: 'var(--err-border)',
+                      }}
                     >
                       {viralError}
                     </p>
                   )}
 
                   {isLoadingViral ? (
-                    <p className="text-xs font-bold text-center py-6">
+                    <p className="text-xs text-center py-6" style={{ color: 'var(--ink-muted)' }}>
                       Memuat lagu viral &amp; trending...
                     </p>
                   ) : (
@@ -1225,7 +1177,7 @@ export const MusicPlayer: React.FC<MusicPlayerProps> = ({
             {/* Tab 2: Search */}
             {activeTab === 'search' && (
               <div className="flex flex-col flex-1 min-h-0">
-                <div className="px-4 py-3 space-y-2.5 border-b border-current/20 shrink-0">
+                <div className="px-4 py-3 space-y-2.5 border-b border-white/[0.08] shrink-0">
                   <form
                     onSubmit={(e) => {
                       e.preventDefault();
@@ -1235,7 +1187,7 @@ export const MusicPlayer: React.FC<MusicPlayerProps> = ({
                   >
                     <div className="relative flex-1">
                       <Search
-                        className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 opacity-65 pointer-events-none"
+                        className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 opacity-55 pointer-events-none"
                         aria-hidden="true"
                       />
                       <input
@@ -1244,17 +1196,13 @@ export const MusicPlayer: React.FC<MusicPlayerProps> = ({
                         onChange={(e) => setSearchQuery(e.target.value)}
                         placeholder="Cari lagu viral TikTok, artis, remix, atau genre..."
                         aria-label="Cari lagu"
-                        className="nb-input w-full pl-9 pr-3 py-2 text-xs sm:text-sm font-semibold"
+                        className="saas-input w-full pl-9 pr-3 py-2 text-xs sm:text-sm font-medium"
                       />
                     </div>
                     <button
                       type="submit"
                       disabled={isSearching}
-                      className="nb-btn px-4 py-2 text-xs font-bold whitespace-nowrap shrink-0"
-                      style={{
-                        backgroundColor: 'var(--accent-navy)',
-                        color: 'var(--accent-navy-ink)',
-                      }}
+                      className="saas-btn saas-btn-primary px-4 py-2 text-xs font-semibold whitespace-nowrap shrink-0"
                     >
                       {isSearching ? 'Mencari...' : 'Cari'}
                     </button>
@@ -1269,8 +1217,7 @@ export const MusicPlayer: React.FC<MusicPlayerProps> = ({
                           setSearchQuery(q);
                           void searchSongs(q);
                         }}
-                        className="px-2.5 py-1 rounded-lg border border-[var(--border-ink)] text-[11px] font-semibold hover:opacity-80 cursor-pointer"
-                        style={{ backgroundColor: 'var(--glass-subtle)' }}
+                        className="saas-btn saas-btn-ghost px-2.5 py-1 text-[11px] font-medium"
                       >
                         {q}
                       </button>
@@ -1282,25 +1229,28 @@ export const MusicPlayer: React.FC<MusicPlayerProps> = ({
                   {searchError && (
                     <p
                       role="alert"
-                      className="text-xs font-bold p-3 rounded-xl border-2 border-current"
-                      style={{ backgroundColor: 'var(--err-bg)', color: 'var(--err-ink)' }}
+                      className="text-xs font-medium p-3 rounded-xl border"
+                      style={{
+                        backgroundColor: 'var(--err-bg)',
+                        color: 'var(--err-ink)',
+                        borderColor: 'var(--err-border)',
+                      }}
                     >
                       {searchError}
                     </p>
                   )}
 
                   {isSearching ? (
-                    <p className="text-xs font-bold text-center py-6">
+                    <p className="text-xs text-center py-6" style={{ color: 'var(--ink-muted)' }}>
                       Mencari lagu penuh...
                     </p>
                   ) : (
                     renderTrackList(searchResults, `Pencarian: ${searchQuery}`)
                   )}
 
-                  <p className="text-[11px] leading-relaxed pt-2" style={{ color: 'var(--ink-muted)' }}>
-                    Catatan: Pemutaran penuh bebas iklan memakai katalog resmi Audius (remix,
-                    viral TikTok, indie, lofi, dan rilisan terbuka). Beberapa master rekaman label
-                    komersial hanya tersedia di platform langganan berbayar resminya.
+                  <p className="text-[11px] leading-relaxed pt-2" style={{ color: 'var(--ink-dim)' }}>
+                    Pemutaran penuh bebas iklan memakai katalog resmi Audius (remix, viral TikTok,
+                    indie, lofi, dan rilisan terbuka).
                   </p>
                 </div>
               </div>
@@ -1317,15 +1267,11 @@ export const MusicPlayer: React.FC<MusicPlayerProps> = ({
                     onChange={(e) => setNewPlaylistName(e.target.value)}
                     placeholder="Nama playlist baru (mis. Viral Belajar)"
                     aria-label="Nama playlist baru"
-                    className="nb-input flex-1 px-3 py-2 text-xs sm:text-sm font-semibold"
+                    className="saas-input flex-1 px-3 py-2 text-xs sm:text-sm font-medium"
                   />
                   <button
                     type="submit"
-                    className="nb-btn px-3.5 py-2 text-xs font-bold flex items-center gap-1 shrink-0"
-                    style={{
-                      backgroundColor: 'var(--accent-brass)',
-                      color: 'var(--accent-brass-ink)',
-                    }}
+                    className="saas-btn saas-btn-primary px-3.5 py-2 text-xs font-semibold flex items-center gap-1 shrink-0"
                   >
                     <Plus className="w-4 h-4" aria-hidden="true" />
                     <span>Buat</span>
@@ -1333,12 +1279,11 @@ export const MusicPlayer: React.FC<MusicPlayerProps> = ({
                 </form>
 
                 {playlists.length === 0 ? (
-                  <div className="nb-card p-6 text-center space-y-2">
-                    <p className="font-academy text-lg font-bold">Belum Ada Playlist</p>
+                  <div className="saas-card p-6 text-center space-y-2">
+                    <p className="font-display text-base font-bold text-white">Belum Ada Playlist</p>
                     <p className="text-xs" style={{ color: 'var(--ink-muted)' }}>
                       Buat playlist baru di atas, lalu tekan tombol <strong>+</strong> pada lagu di
-                      tab <strong>Viral TikTok</strong> atau <strong>Cari Lagu</strong> untuk
-                      menyimpannya.
+                      tab <strong>Viral TikTok</strong> atau <strong>Cari Lagu</strong>.
                     </p>
                   </div>
                 ) : (
@@ -1354,13 +1299,9 @@ export const MusicPlayer: React.FC<MusicPlayerProps> = ({
                               setSelectedPlaylistId(pl.id);
                               setConfirmDeletePlaylistId(null);
                             }}
-                            className="nb-btn px-3 py-1.5 text-xs font-bold"
-                            style={{
-                              backgroundColor: isSel
-                                ? 'var(--accent-brass)'
-                                : 'var(--glass-subtle)',
-                              color: isSel ? 'var(--accent-brass-ink)' : 'var(--ink)',
-                            }}
+                            className={`saas-btn px-3 py-1.5 text-xs font-semibold ${
+                              isSel ? 'saas-btn-primary' : 'saas-btn-ghost'
+                            }`}
                           >
                             {pl.name} ({pl.tracks.length})
                           </button>
@@ -1370,9 +1311,9 @@ export const MusicPlayer: React.FC<MusicPlayerProps> = ({
 
                     {selectedPlaylist && (
                       <div className="space-y-3">
-                        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-current/20">
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/[0.08]">
                           <div className="min-w-0">
-                            <h3 className="font-academy text-lg font-bold truncate">
+                            <h3 className="font-display text-base font-bold text-white truncate">
                               {selectedPlaylist.name}
                             </h3>
                             <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
@@ -1391,11 +1332,7 @@ export const MusicPlayer: React.FC<MusicPlayerProps> = ({
                                   `Playlist: ${selectedPlaylist.name}`
                                 )
                               }
-                              className="nb-btn px-3 py-1.5 text-xs font-bold flex items-center gap-1.5"
-                              style={{
-                                backgroundColor: 'var(--accent-navy)',
-                                color: 'var(--accent-navy-ink)',
-                              }}
+                              className="saas-btn saas-btn-primary px-3 py-1.5 text-xs font-semibold flex items-center gap-1.5"
                             >
                               <Play className="w-3.5 h-3.5" aria-hidden="true" />
                               <span>Putar Semua</span>
@@ -1405,10 +1342,11 @@ export const MusicPlayer: React.FC<MusicPlayerProps> = ({
                               <button
                                 type="button"
                                 onClick={() => handleDeletePlaylist(selectedPlaylist.id)}
-                                className="nb-btn px-3 py-1.5 text-xs font-bold"
+                                className="saas-btn px-3 py-1.5 text-xs font-semibold"
                                 style={{
-                                  backgroundColor: 'var(--accent-crimson)',
-                                  color: 'var(--accent-crimson-ink)',
+                                  backgroundColor: 'var(--err-bg)',
+                                  color: 'var(--err-ink)',
+                                  borderColor: 'var(--err-border)',
                                 }}
                               >
                                 Yakin Hapus?
@@ -1418,10 +1356,11 @@ export const MusicPlayer: React.FC<MusicPlayerProps> = ({
                                 type="button"
                                 onClick={() => setConfirmDeletePlaylistId(selectedPlaylist.id)}
                                 aria-label={`Hapus playlist ${selectedPlaylist.name}`}
-                                className="nb-btn p-1.5"
+                                className="saas-btn p-1.5"
                                 style={{
                                   backgroundColor: 'var(--err-bg)',
                                   color: 'var(--err-ink)',
+                                  borderColor: 'var(--err-border)',
                                 }}
                               >
                                 <Trash2 className="w-4 h-4" aria-hidden="true" />
@@ -1447,13 +1386,15 @@ export const MusicPlayer: React.FC<MusicPlayerProps> = ({
                               return (
                                 <div
                                   key={track.id}
-                                  className="nb-card p-2 flex items-center gap-2.5"
-                                  style={{
-                                    background: active
-                                      ? 'var(--accent-brass)'
-                                      : 'var(--glass-subtle)',
-                                    color: active ? 'var(--accent-brass-ink)' : 'var(--ink)',
-                                  }}
+                                  className="saas-card p-2.5 flex items-center gap-2.5"
+                                  style={
+                                    active
+                                      ? {
+                                          backgroundColor: 'var(--accent-primary-soft)',
+                                          borderColor: 'var(--accent-primary-border)',
+                                        }
+                                      : undefined
+                                  }
                                 >
                                   <button
                                     type="button"
@@ -1466,21 +1407,24 @@ export const MusicPlayer: React.FC<MusicPlayerProps> = ({
                                     }
                                     className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer"
                                   >
-                                    <span className="w-6 text-center text-xs font-mono-num font-bold opacity-75 shrink-0">
+                                    <span className="w-6 text-center text-xs font-mono-num font-bold opacity-70 shrink-0">
                                       {idx + 1}
                                     </span>
                                     <div className="min-w-0 flex-1">
-                                      <p className="text-xs sm:text-sm font-bold truncate">
+                                      <p className="text-xs sm:text-sm font-semibold text-white truncate">
                                         {track.title}
                                       </p>
-                                      <p className="text-[11px] truncate opacity-80">
+                                      <p
+                                        className="text-[11px] truncate"
+                                        style={{ color: 'var(--ink-muted)' }}
+                                      >
                                         {track.artist} ·{' '}
                                         <span className="font-mono-num">
                                           {formatSec(track.duration)}
                                         </span>
                                       </p>
                                     </div>
-                                    <span className="shrink-0 p-1">
+                                    <span className="shrink-0 p-1 text-white/85">
                                       {active && isPlaying ? (
                                         <Pause className="w-4 h-4" aria-hidden="true" />
                                       ) : (
@@ -1495,11 +1439,7 @@ export const MusicPlayer: React.FC<MusicPlayerProps> = ({
                                       handleRemoveTrackFromPlaylist(selectedPlaylist.id, track.id)
                                     }
                                     aria-label={`Hapus ${track.title} dari playlist`}
-                                    className="nb-btn p-1.5 shrink-0"
-                                    style={{
-                                      backgroundColor: 'var(--bg-canvas)',
-                                      color: 'var(--ink)',
-                                    }}
+                                    className="saas-btn saas-btn-ghost p-1.5 shrink-0"
                                   >
                                     <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                                   </button>

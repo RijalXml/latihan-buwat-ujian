@@ -1,6 +1,6 @@
 import React from 'react';
-import { CheckCircle2, RotateCcw, Trophy, XCircle } from 'lucide-react';
-import { SUBJECTS } from '../data/questions';
+import { ArrowLeft, CheckCircle2, RotateCcw, Trophy, XCircle } from 'lucide-react';
+import { SUBJECTS } from '../data/subjects';
 import { AnswerRecord, SubjectId } from '../types/quiz';
 import { formatDuration } from '../utils/quizLogic';
 import { ScrollReveal } from './ScrollReveal';
@@ -14,6 +14,7 @@ interface ResultScreenProps {
   saveStatus: 'idle' | 'saving' | 'saved' | 'error' | 'skipped-admin';
   saveError?: string;
   onRetry: () => void;
+  onOpenSubject: () => void;
   onChooseSubject: () => void;
   onOpenLeaderboard: () => void;
 }
@@ -27,93 +28,134 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
   saveStatus,
   saveError,
   onRetry,
+  onOpenSubject,
   onChooseSubject,
   onOpenLeaderboard,
 }) => {
   const subject = SUBJECTS.find((s) => s.id === subjectId)!;
   const total = answers.length;
   const correctCount = answers.filter((a) => a.isCorrect).length;
+  const wrongCount = Math.max(0, total - correctCount);
   const percentage = total > 0 ? Math.round((correctCount / total) * 100) : 0;
-  const score = percentage;
+  const finalScore = percentage;
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-8">
+    <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
       {/* Score Summary Card */}
       <ScrollReveal>
-        <section className="nb-card-elevated p-6 sm:p-9 space-y-6">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-            <div className="space-y-2">
-              <p className="text-xs sm:text-sm font-semibold" style={{ color: 'var(--accent-brass)' }}>
+        <section className="saas-card-elevated p-6 sm:p-8 space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1.5">
+              <p className="text-xs font-semibold" style={{ color: '#8197ff' }}>
                 Hasil Latihan ASAS · {subject.name}
               </p>
-              <h1 className="font-academy text-3xl sm:text-5xl font-bold tracking-tight">
+              <h1 className="font-display text-2xl sm:text-4xl font-bold text-white tracking-tight">
                 {isAdmin ? 'Admin: RIJAL' : studentName}
               </h1>
               <p className="text-xs sm:text-sm" style={{ color: 'var(--ink-muted)' }}>
-                Waktu pengerjaan:{' '}
-                <strong className="font-mono-num">{formatDuration(durationSeconds)}</strong> ·{' '}
-                <span className="font-mono-num">
-                  {correctCount} dari {total}
-                </span>{' '}
-                soal benar
+                Durasi pengerjaan:{' '}
+                <strong className="font-mono-num text-white">{formatDuration(durationSeconds)}</strong>{' '}
+                · Total {total} soal
               </p>
+            </div>
+          </div>
+
+          {/* Explicit Benar / Salah / Nilai Akhir Grid */}
+          <div className="grid grid-cols-3 gap-3">
+            <div
+              className="p-4 rounded-xl border"
+              style={{
+                backgroundColor: 'var(--ok-bg)',
+                borderColor: 'var(--ok-border)',
+                color: 'var(--ok-ink)',
+              }}
+            >
+              <span className="block text-[11px] font-semibold uppercase tracking-wider">
+                Jumlah Benar
+              </span>
+              <span className="font-display font-mono-num text-3xl sm:text-4xl font-bold block mt-1">
+                {correctCount}
+              </span>
             </div>
 
             <div
-              className="nb-card p-5 text-center min-w-[165px] shrink-0"
+              className="p-4 rounded-xl border"
               style={{
-                backgroundColor:
-                  score >= 75
-                    ? 'var(--ok-bg)'
-                    : score >= 50
-                      ? 'var(--accent-brass)'
-                      : 'var(--err-bg)',
-                color:
-                  score >= 75
-                    ? 'var(--ok-ink)'
-                    : score >= 50
-                      ? 'var(--accent-brass-ink)'
-                      : 'var(--err-ink)',
+                backgroundColor: 'var(--err-bg)',
+                borderColor: 'var(--err-border)',
+                color: 'var(--err-ink)',
               }}
             >
-              <span className="block text-xs font-bold uppercase tracking-wider">Skor Akhir</span>
-              <span className="font-academy font-mono-num text-5xl font-bold block my-1">
-                {score}
+              <span className="block text-[11px] font-semibold uppercase tracking-wider">
+                Jumlah Salah
               </span>
-              <span className="text-xs font-bold font-mono-num">({percentage}% Benar)</span>
+              <span className="font-display font-mono-num text-3xl sm:text-4xl font-bold block mt-1">
+                {wrongCount}
+              </span>
+            </div>
+
+            <div
+              className="p-4 rounded-xl border"
+              style={{
+                backgroundColor:
+                  finalScore >= 75
+                    ? 'var(--accent-primary-soft)'
+                    : 'var(--accent-amber-soft)',
+                borderColor:
+                  finalScore >= 75
+                    ? 'var(--accent-primary-border)'
+                    : 'var(--accent-amber-border)',
+                color: finalScore >= 75 ? '#a5b4fc' : '#fcd34d',
+              }}
+            >
+              <span className="block text-[11px] font-semibold uppercase tracking-wider">
+                Nilai Akhir
+              </span>
+              <span className="font-display font-mono-num text-3xl sm:text-4xl font-bold block mt-1">
+                {finalScore}
+              </span>
             </div>
           </div>
 
           {/* Save Status Banner */}
-          <div className="text-xs font-bold">
+          <div className="text-xs font-medium">
             {saveStatus === 'saving' && (
-              <p className="px-3.5 py-2 rounded-xl border-2 border-current inline-block">
-                Menyimpan skor ke papan peringkat...
+              <p className="px-3.5 py-2 rounded-lg border border-white/[0.12] bg-white/[0.04] inline-block text-white/80">
+                Menyimpan hasil latihan dan papan peringkat...
               </p>
             )}
             {saveStatus === 'saved' && (
               <p
-                className="px-3.5 py-2 rounded-xl border-2 border-current inline-block"
-                style={{ backgroundColor: 'var(--ok-bg)', color: 'var(--ok-ink)' }}
+                className="px-3.5 py-2 rounded-lg border inline-block"
+                style={{
+                  backgroundColor: 'var(--ok-bg)',
+                  color: 'var(--ok-ink)',
+                  borderColor: 'var(--ok-border)',
+                }}
               >
-                Skor dan rincian jawaban berhasil disimpan ke Peringkat {subject.name}.
+                Progres pribadi dan skor berhasil disimpan ke Peringkat {subject.name}.
               </p>
             )}
             {saveStatus === 'skipped-admin' && (
               <p
-                className="px-3.5 py-2 rounded-xl border-2 border-current inline-block"
+                className="px-3.5 py-2 rounded-lg border inline-block"
                 style={{
-                  backgroundColor: 'var(--accent-brass)',
-                  color: 'var(--accent-brass-ink)',
+                  backgroundColor: 'var(--accent-amber-soft)',
+                  color: '#fcd34d',
+                  borderColor: 'var(--accent-amber-border)',
                 }}
               >
-                Mode Admin: Hasil latihan ini tidak dimasukkan ke peringkat peserta.
+                Mode Admin: Progres lokal dicatat, hasil tidak dimasukkan ke peringkat siswa.
               </p>
             )}
             {saveStatus === 'error' && (
               <p
-                className="px-3.5 py-2 rounded-xl border-2 border-current inline-block"
-                style={{ backgroundColor: 'var(--err-bg)', color: 'var(--err-ink)' }}
+                className="px-3.5 py-2 rounded-lg border inline-block"
+                style={{
+                  backgroundColor: 'var(--err-bg)',
+                  color: 'var(--err-ink)',
+                  borderColor: 'var(--err-border)',
+                }}
               >
                 Gagal menyimpan ke server: {saveError || 'Terjadi gangguan jaringan.'}
               </p>
@@ -121,62 +163,64 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
           </div>
 
           {/* Actions */}
-          <div className="flex flex-wrap gap-3 pt-1">
-            <button
-              type="button"
-              onClick={onOpenLeaderboard}
-              className="nb-btn px-5 py-3 font-bold text-xs sm:text-sm flex items-center gap-2 whitespace-nowrap"
-              style={{
-                backgroundColor: 'var(--accent-navy)',
-                color: 'var(--accent-navy-ink)',
-              }}
-            >
-              <Trophy className="w-4 h-4" aria-hidden="true" />
-              <span>Lihat Peringkat</span>
-            </button>
+          <div className="flex flex-wrap gap-2.5 pt-1">
             <button
               type="button"
               onClick={onRetry}
-              className="nb-btn px-5 py-3 font-bold text-xs sm:text-sm flex items-center gap-2 whitespace-nowrap"
-              style={{
-                backgroundColor: 'var(--accent-crimson)',
-                color: 'var(--accent-crimson-ink)',
-              }}
+              className="saas-btn saas-btn-primary px-4 py-2.5 font-semibold text-xs sm:text-sm flex items-center gap-2 whitespace-nowrap"
             >
               <RotateCcw className="w-4 h-4" aria-hidden="true" />
-              <span>Ulangi Mapel Ini</span>
+              <span>Ulangi Latihan</span>
             </button>
+
+            <button
+              type="button"
+              onClick={onOpenLeaderboard}
+              className="saas-btn saas-btn-ghost px-4 py-2.5 font-semibold text-xs sm:text-sm flex items-center gap-2 whitespace-nowrap"
+            >
+              <Trophy className="w-4 h-4" style={{ color: '#fbbf24' }} aria-hidden="true" />
+              <span>Lihat Peringkat</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenSubject}
+              className="saas-btn saas-btn-ghost px-4 py-2.5 font-semibold text-xs sm:text-sm whitespace-nowrap"
+            >
+              Halaman {subject.shortName}
+            </button>
+
             <button
               type="button"
               onClick={onChooseSubject}
-              className="nb-btn px-5 py-3 font-bold text-xs sm:text-sm whitespace-nowrap"
-              style={{ backgroundColor: 'var(--glass-subtle)', color: 'var(--ink)' }}
+              className="saas-btn saas-btn-ghost px-4 py-2.5 font-semibold text-xs sm:text-sm flex items-center gap-1.5 whitespace-nowrap"
             >
-              Pilih Mapel Lain
+              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Dashboard</span>
             </button>
           </div>
         </section>
       </ScrollReveal>
 
-      <div className="academy-rule" aria-hidden="true" />
+      <div className="saas-divider" aria-hidden="true" />
 
       {/* Review All Answers */}
-      <section className="space-y-5" aria-labelledby="review-heading">
+      <section className="space-y-4" aria-labelledby="review-heading">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="review-heading" className="font-academy text-2xl sm:text-3xl font-bold">
-            Review Semua Jawaban ({total})
+          <h2 id="review-heading" className="font-display text-xl sm:text-2xl font-bold text-white">
+            Pembahasan Semua Soal ({total})
           </h2>
-          <span className="text-xs font-semibold" style={{ color: 'var(--accent-brass)' }}>
-            Pembahasan lengkap setiap nomor
+          <span className="text-xs font-medium" style={{ color: 'var(--ink-muted)' }}>
+            Evaluasi setiap jawaban
           </span>
         </div>
 
-        <div className="space-y-4">
+        <div className="space-y-3">
           {answers.map((item, idx) => (
             <ScrollReveal key={`${item.questionId}-${idx}`}>
-              <article className="nb-card p-5 space-y-3">
+              <article className="saas-card p-5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-bold font-mono-num">
+                  <span className="text-xs font-semibold font-mono-num text-white/80">
                     Soal #{idx + 1} ·{' '}
                     {item.type === 'multiple-choice'
                       ? 'Pilihan Ganda'
@@ -185,9 +229,10 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
                         : 'Uraian'}
                   </span>
                   <span
-                    className="px-2.5 py-1 rounded-lg border-2 border-current text-xs font-bold inline-flex items-center gap-1.5"
+                    className="px-2.5 py-1 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5"
                     style={{
                       backgroundColor: item.isCorrect ? 'var(--ok-bg)' : 'var(--err-bg)',
+                      borderColor: item.isCorrect ? 'var(--ok-border)' : 'var(--err-border)',
                       color: item.isCorrect ? 'var(--ok-ink)' : 'var(--err-ink)',
                     }}
                   >
@@ -205,29 +250,32 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
                   </span>
                 </div>
 
-                <p className="text-sm font-semibold leading-relaxed whitespace-pre-line">
+                <p className="text-sm font-medium text-white leading-relaxed whitespace-pre-line">
                   {item.questionText}
                 </p>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                  <div
-                    className="p-3 rounded-xl border-2 border-[var(--border-ink)]"
-                    style={{ backgroundColor: 'var(--glass-subtle)' }}
-                  >
-                    <span className="block opacity-75 mb-1">Jawabanmu:</span>
-                    <span className="font-bold">{item.userAnswer}</span>
+                  <div className="p-3 rounded-xl border border-white/[0.08] bg-black/30">
+                    <span className="block mb-1" style={{ color: 'var(--ink-dim)' }}>
+                      Jawabanmu:
+                    </span>
+                    <span className="font-semibold text-white">{item.userAnswer}</span>
                   </div>
                   <div
-                    className="p-3 rounded-xl border-2 border-current"
-                    style={{ backgroundColor: 'var(--ok-bg)', color: 'var(--ok-ink)' }}
+                    className="p-3 rounded-xl border"
+                    style={{
+                      backgroundColor: 'var(--ok-bg)',
+                      borderColor: 'var(--ok-border)',
+                      color: 'var(--ok-ink)',
+                    }}
                   >
-                    <span className="block opacity-85 mb-1">Jawaban Benar:</span>
-                    <span className="font-bold">{item.correctAnswer}</span>
+                    <span className="block opacity-80 mb-1">Jawaban Benar:</span>
+                    <span className="font-semibold">{item.correctAnswer}</span>
                   </div>
                 </div>
 
                 <p className="text-xs leading-relaxed pt-1" style={{ color: 'var(--ink-muted)' }}>
-                  <strong className="font-bold">Penjelasan: </strong>
+                  <strong className="font-semibold text-white">Pembahasan: </strong>
                   {item.explanation}
                 </p>
               </article>

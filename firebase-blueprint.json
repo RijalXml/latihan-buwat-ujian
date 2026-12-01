@@ -13,8 +13,8 @@
         },
         "subjectId": {
           "type": "string",
-          "enum": ["fiqih", "ipa"],
-          "description": "Kode mata pelajaran (fiqih atau ipa)."
+          "enum": ["bahasa-inggris", "akidah-akhlak", "seni-budaya", "seni-rupa"],
+          "description": "Kode mata pelajaran (bahasa-inggris, akidah-akhlak, seni-budaya, atau seni-rupa)."
         },
         "subjectName": {
           "type": "string",

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ArrowLeft, Clock, Trophy } from 'lucide-react';
-import { SUBJECTS } from '../data/questions';
+import { SUBJECTS } from '../data/subjects';
 import { QuizAttempt, SubjectId } from '../types/quiz';
 import { formatDateID, formatDuration } from '../utils/quizLogic';
 import { ScrollReveal } from './ScrollReveal';
@@ -16,26 +16,26 @@ interface LeaderboardScreenProps {
 export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
   attempts,
   loading,
-  initialSubjectId = 'fiqih',
+  initialSubjectId = 'bahasa-inggris',
   hasUserName,
   onBack,
 }) => {
   const [activeSubject, setActiveSubject] = useState<SubjectId>(initialSubjectId);
 
   const filtered = attempts.filter((a) => a.subjectId === activeSubject);
-  const currentSubjectInfo = SUBJECTS.find((s) => s.id === activeSubject)!;
+  const currentSubjectInfo = SUBJECTS.find((s) => s.id === activeSubject) ?? SUBJECTS[0];
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-7">
+    <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
       <ScrollReveal>
-        <section className="nb-card-elevated p-6 sm:p-8 space-y-5">
+        <section className="saas-card-elevated p-5 sm:p-7 space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1">
-              <p className="text-xs sm:text-sm font-semibold" style={{ color: 'var(--accent-brass)' }}>
-                Diurutkan: Skor Tertinggi · Waktu Tercepat
+              <p className="text-xs font-semibold" style={{ color: '#8197ff' }}>
+                Diurutkan: Nilai Tertinggi · Waktu Tercepat
               </p>
-              <h1 className="font-academy text-3xl sm:text-4xl font-bold tracking-tight flex items-center gap-3">
-                <Trophy className="w-7 h-7 sm:w-8 sm:h-8 shrink-0" aria-hidden="true" />
+              <h1 className="font-display text-2xl sm:text-3xl font-bold text-white tracking-tight flex items-center gap-2.5">
+                <Trophy className="w-6 h-6 shrink-0" style={{ color: '#fbbf24' }} aria-hidden="true" />
                 <span>Papan Peringkat</span>
               </h1>
             </div>
@@ -43,19 +43,21 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
             <button
               type="button"
               onClick={onBack}
-              className="nb-btn px-4 py-2.5 text-xs font-bold flex items-center gap-2 self-start sm:self-auto whitespace-nowrap"
-              style={{ backgroundColor: 'var(--glass-subtle)', color: 'var(--ink)' }}
+              className="saas-btn saas-btn-ghost px-4 py-2 text-xs font-semibold flex items-center gap-2 self-start sm:self-auto whitespace-nowrap"
             >
               <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-              <span>{hasUserName ? 'Kembali ke Mapel' : 'Halaman Awal'}</span>
+              <span>{hasUserName ? 'Kembali ke Dashboard' : 'Halaman Awal'}</span>
             </button>
           </div>
 
-          {/* Subject Filter Tabs */}
-          <div className="flex flex-wrap gap-3 pt-1" role="tablist" aria-label="Filter mata pelajaran">
+          {/* 4 Subject Filter Tabs */}
+          <div
+            className="flex flex-wrap gap-2 pt-1"
+            role="tablist"
+            aria-label="Filter mata pelajaran"
+          >
             {SUBJECTS.map((subj) => {
               const isSelected = subj.id === activeSubject;
-              const isBlue = subj.accentColor === 'blue';
               return (
                 <button
                   key={subj.id}
@@ -63,21 +65,11 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
                   role="tab"
                   aria-selected={isSelected}
                   onClick={() => setActiveSubject(subj.id)}
-                  className="nb-btn px-4 py-2.5 text-xs sm:text-sm font-bold whitespace-nowrap"
-                  style={{
-                    backgroundColor: isSelected
-                      ? isBlue
-                        ? 'var(--accent-navy)'
-                        : 'var(--accent-crimson)'
-                      : 'var(--glass-subtle)',
-                    color: isSelected
-                      ? isBlue
-                        ? 'var(--accent-navy-ink)'
-                        : 'var(--accent-crimson-ink)'
-                      : 'var(--ink)',
-                  }}
+                  className={`saas-btn px-3.5 py-2 text-xs font-semibold whitespace-nowrap ${
+                    isSelected ? 'saas-btn-primary' : 'saas-btn-ghost'
+                  }`}
                 >
-                  {subj.name}
+                  {subj.shortName}
                 </button>
               );
             })}
@@ -85,73 +77,91 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
         </section>
       </ScrollReveal>
 
-      <div className="academy-rule" aria-hidden="true" />
-
       {/* Leaderboard List */}
       <section aria-label={`Daftar peringkat ${currentSubjectInfo.name}`}>
         {loading ? (
-          <div className="nb-card p-8 text-center text-sm font-bold">
+          <div className="saas-card p-8 text-center text-sm font-medium" style={{ color: 'var(--ink-muted)' }}>
             Memuat data peringkat real-time...
           </div>
         ) : filtered.length === 0 ? (
-          <div className="nb-card p-8 text-center space-y-2">
-            <p className="font-academy text-xl font-bold">Belum Ada Peserta</p>
+          <div className="saas-card p-8 text-center space-y-2">
+            <p className="font-display text-lg font-bold text-white">Belum Ada Peserta</p>
             <p className="text-xs sm:text-sm" style={{ color: 'var(--ink-muted)' }}>
               Jadilah yang pertama menyelesaikan kuis {currentSubjectInfo.name} dan raih peringkat
               teratas!
             </p>
           </div>
         ) : (
-          <div className="space-y-3">
+          <div className="space-y-2.5">
             {filtered.map((item, idx) => {
               const rank = idx + 1;
               const isFirst = rank === 1;
 
               return (
-                <div
-                  key={item.id}
-                  className="nb-card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                  style={{
-                    backgroundColor: isFirst ? 'var(--accent-brass)' : 'var(--glass-surface)',
-                    color: isFirst ? 'var(--accent-brass-ink)' : 'var(--ink)',
-                  }}
-                >
-                  <div className="flex items-center gap-3 sm:gap-4 min-w-0">
-                    <div
-                      className="w-10 h-10 shrink-0 rounded-xl border-2 border-current flex items-center justify-center font-mono-num font-bold text-sm"
-                      style={{
-                        backgroundColor: isFirst ? 'var(--accent-brass-ink)' : 'var(--glass-subtle)',
-                        color: isFirst ? 'var(--accent-brass)' : 'var(--ink)',
-                      }}
-                    >
-                      #{rank}
+                <ScrollReveal key={item.id}>
+                  <div
+                    className="saas-card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    style={
+                      isFirst
+                        ? {
+                            backgroundColor: 'rgba(245, 158, 11, 0.08)',
+                            borderColor: 'var(--accent-amber-border)',
+                          }
+                        : undefined
+                    }
+                  >
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      <div
+                        className="w-9 h-9 shrink-0 rounded-xl border flex items-center justify-center font-mono-num font-bold text-xs"
+                        style={
+                          isFirst
+                            ? {
+                                backgroundColor: 'var(--accent-amber-soft)',
+                                borderColor: 'var(--accent-amber-border)',
+                                color: '#fbbf24',
+                              }
+                            : {
+                                backgroundColor: 'rgba(255,255,255,0.04)',
+                                borderColor: 'var(--border-subtle)',
+                                color: 'var(--ink-muted)',
+                              }
+                        }
+                      >
+                        #{rank}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="font-semibold text-sm sm:text-base text-white truncate">
+                          {item.studentName}
+                        </p>
+                        <p
+                          className="text-[11px] font-mono-num"
+                          style={{ color: 'var(--ink-dim)' }}
+                        >
+                          {formatDateID(item.createdAtMs)}
+                        </p>
+                      </div>
                     </div>
-                    <div className="min-w-0">
-                      <p className="font-bold text-sm sm:text-base truncate">
-                        {item.studentName}
-                      </p>
-                      <p className="text-xs opacity-80 font-mono-num">
-                        {formatDateID(item.createdAtMs)}
-                      </p>
+
+                    <div className="flex items-center justify-between sm:justify-end gap-5 pt-2 sm:pt-0 border-t sm:border-t-0 border-white/[0.06]">
+                      <div
+                        className="text-xs font-medium font-mono-num flex items-center gap-1.5"
+                        style={{ color: 'var(--ink-muted)' }}
+                      >
+                        <Clock className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>{formatDuration(item.durationSeconds)}</span>
+                      </div>
+
+                      <div className="text-right font-mono-num">
+                        <span className="font-display text-2xl font-bold text-white block leading-none">
+                          {item.score}
+                        </span>
+                        <span className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+                          {item.correctCount}/{item.totalQuestions} benar
+                        </span>
+                      </div>
                     </div>
                   </div>
-
-                  <div className="flex items-center justify-between sm:justify-end gap-4 sm:gap-6 pt-2 sm:pt-0 border-t sm:border-t-0 border-current/20">
-                    <div className="text-xs font-bold font-mono-num flex items-center gap-1.5">
-                      <Clock className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>{formatDuration(item.durationSeconds)}</span>
-                    </div>
-
-                    <div className="text-right font-mono-num">
-                      <span className="font-academy text-2xl font-bold block leading-none">
-                        {item.score}
-                      </span>
-                      <span className="text-[11px] font-bold opacity-80">
-                        {item.correctCount}/{item.totalQuestions} benar
-                      </span>
-                    </div>
-                  </div>
-                </div>
+                </ScrollReveal>
               );
             })}
           </div>

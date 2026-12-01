@@ -1,16 +1,31 @@
 import { useCallback, useEffect, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { AdminDashboard } from './components/AdminDashboard';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { LeaderboardScreen } from './components/LeaderboardScreen';
 import { MusicPlayer } from './components/MusicPlayer';
 import { QuizScreen } from './components/QuizScreen';
 import { ResultScreen } from './components/ResultScreen';
+import { AppView, Sidebar } from './components/Sidebar';
+import { SubjectDetailScreen } from './components/SubjectDetailScreen';
 import { SubjectSelectScreen } from './components/SubjectSelectScreen';
-import { AppView, ThemeMode, TopBar } from './components/TopBar';
+import { TopBar } from './components/TopBar';
 import { WelcomeScreen } from './components/WelcomeScreen';
-import { SUBJECTS } from './data/questions';
-import { saveQuizAttempt, subscribeAttempts } from './services/leaderboardService';
-import { ActiveQuestion, AnswerRecord, QuizAttempt, SubjectId } from './types/quiz';
+import { SUBJECTS } from './data/subjects';
+import {
+  loadLocalProgress,
+  saveLocalProgress,
+  saveQuizAttempt,
+  subscribeAttempts,
+} from './services/leaderboardService';
+import {
+  ActiveQuestion,
+  AnswerRecord,
+  LocalSubjectProgress,
+  QuizAttempt,
+  QuizMode,
+  SubjectId,
+} from './types/quiz';
 import {
   buildQuizSession,
   isAdminName,
@@ -18,36 +33,8 @@ import {
 } from './utils/quizLogic';
 
 const STORAGE_NAME_KEY = 'asas7_user_name';
-const STORAGE_THEME_KEY = 'asas7_theme';
 
 export function AppContent() {
-  const [theme, setTheme] = useState<ThemeMode>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_THEME_KEY);
-      return saved === 'light' ? 'light' : 'dark';
-    } catch {
-      return 'dark';
-    }
-  });
-
-  useEffect(() => {
-    const root = document.documentElement;
-    if (theme === 'dark') {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
-    }
-    try {
-      localStorage.setItem(STORAGE_THEME_KEY, theme);
-    } catch {
-      // Ignore storage error
-    }
-  }, [theme]);
-
-  const toggleTheme = () => {
-    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
-  };
-
   const [userName, setUserName] = useState<string>(() => {
     try {
       return localStorage.getItem(STORAGE_NAME_KEY) || '';
@@ -63,11 +50,18 @@ export function AppContent() {
     return isAdminName(userName) ? 'admin' : 'subjects';
   });
 
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
   const [attempts, setAttempts] = useState<QuizAttempt[]>([]);
   const [attemptsLoading, setAttemptsLoading] = useState<boolean>(true);
   const [firestoreError, setFirestoreError] = useState<string>('');
 
-  const [activeSubjectId, setActiveSubjectId] = useState<SubjectId>('fiqih');
+  const [activeSubjectId, setActiveSubjectId] = useState<SubjectId>('bahasa-inggris');
+  const [activeQuizMode, setActiveQuizMode] = useState<QuizMode>('mc-only');
+  const [localProgress, setLocalProgress] = useState<Partial<Record<SubjectId, LocalSubjectProgress>>>(
+    () => loadLocalProgress(userName)
+  );
+
   const [sessionQuestions, setSessionQuestions] = useState<ActiveQuestion[]>([]);
   const [sessionAnswers, setSessionAnswers] = useState<AnswerRecord[]>([]);
   const [sessionDuration, setSessionDuration] = useState<number>(0);
@@ -80,6 +74,14 @@ export function AppContent() {
   const [isMusicPlaying, setIsMusicPlaying] = useState<boolean>(false);
   const [hasMusicTrack, setHasMusicTrack] = useState<boolean>(false);
   const [currentTrackTitle, setCurrentTrackTitle] = useState<string | undefined>(undefined);
+
+  useEffect(() => {
+    document.documentElement.classList.add('dark');
+  }, []);
+
+  useEffect(() => {
+    setLocalProgress(loadLocalProgress(userName));
+  }, [userName]);
 
   const handleMusicPlayingChange = useCallback(
     (playing: boolean, trackTitle?: string, hasTrack?: boolean) => {
@@ -106,6 +108,11 @@ export function AppContent() {
     return () => unsubscribe();
   }, []);
 
+  const navigateTo = (nextView: AppView) => {
+    setView(nextView);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const handleStartUser = (rawName: string) => {
     const clean = sanitizeStudentName(rawName);
     setUserName(clean);
@@ -114,13 +121,8 @@ export function AppContent() {
     } catch {
       // Ignore
     }
-
-    if (isAdminName(clean)) {
-      setView('admin');
-    } else {
-      setView('subjects');
-    }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setLocalProgress(loadLocalProgress(clean));
+    navigateTo(isAdminName(clean) ? 'admin' : 'subjects');
   };
 
   const handleSwitchUser = () => {
@@ -130,36 +132,51 @@ export function AppContent() {
     } catch {
       // Ignore
     }
-    setView('welcome');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    navigateTo('welcome');
   };
 
-  const handleStartQuiz = (subjectId: SubjectId) => {
-    const freshSession = buildQuizSession(subjectId);
+  const handleOpenSubjectPage = (subjectId: SubjectId) => {
     setActiveSubjectId(subjectId);
+    navigateTo('subject');
+  };
+
+  const handleStartQuiz = (subjectId: SubjectId, mode: QuizMode = 'mc-only') => {
+    const freshSession = buildQuizSession(subjectId, mode);
+    setActiveSubjectId(subjectId);
+    setActiveQuizMode(mode);
     setSessionQuestions(freshSession);
     setSessionAnswers([]);
     setSessionDuration(0);
     setSaveStatus('idle');
     setSaveError('');
-    setView('quiz');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    navigateTo('quiz');
   };
 
   const handleQuizComplete = async (answers: AnswerRecord[], durationSeconds: number) => {
     setSessionAnswers(answers);
     setSessionDuration(durationSeconds);
-    setView('result');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    navigateTo('result');
+
+    const totalQuestions = answers.length;
+    const correctCount = answers.filter((a) => a.isCorrect).length;
+    const percentage = totalQuestions > 0 ? Math.round((correctCount / totalQuestions) * 100) : 0;
+
+    // Save local progress for both student & admin preview
+    const updatedProgress = saveLocalProgress(
+      userName || 'Peserta',
+      activeSubjectId,
+      percentage,
+      correctCount,
+      totalQuestions,
+      activeQuizMode
+    );
+    setLocalProgress(updatedProgress);
 
     if (adminMode) {
       setSaveStatus('skipped-admin');
       return;
     }
 
-    const totalQuestions = answers.length;
-    const correctCount = answers.filter((a) => a.isCorrect).length;
-    const percentage = totalQuestions > 0 ? Math.round((correctCount / totalQuestions) * 100) : 0;
     const subjectInfo = SUBJECTS.find((s) => s.id === activeSubjectId)!;
 
     setSaveStatus('saving');
@@ -183,98 +200,176 @@ export function AppContent() {
     }
   };
 
+  const transitionKey = view === 'subject' || view === 'quiz' || view === 'result'
+    ? `${view}-${activeSubjectId}`
+    : view;
+
   return (
-    <div className="academy-canvas min-h-screen flex flex-col">
-      <TopBar
+    <div className="saas-canvas min-h-screen flex">
+      <Sidebar
         currentView={view}
+        activeSubjectId={activeSubjectId}
         userName={userName}
         isAdmin={adminMode}
-        theme={theme}
-        isMusicPlaying={isMusicPlaying}
-        onToggleTheme={toggleTheme}
-        onOpenMusic={() => setIsMusicOpen(true)}
-        onNavigate={(nextView) => {
-          setView(nextView);
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }}
+        mobileOpen={mobileMenuOpen}
+        onCloseMobile={() => setMobileMenuOpen(false)}
+        onNavigate={navigateTo}
+        onOpenSubject={handleOpenSubjectPage}
         onSwitchUser={handleSwitchUser}
       />
 
-      {firestoreError && (
-        <div className="max-w-5xl mx-auto w-full px-4 sm:px-6 pt-4">
-          <div
-            role="alert"
-            className="p-3.5 rounded-xl border-2 border-current text-xs font-bold"
-            style={{ backgroundColor: 'var(--err-bg)', color: 'var(--err-ink)' }}
-          >
-            Gangguan koneksi database: {firestoreError}
+      <div className="flex-1 min-w-0 flex flex-col min-h-screen">
+        <TopBar
+          currentView={view}
+          activeSubjectId={activeSubjectId}
+          userName={userName}
+          isAdmin={adminMode}
+          isMusicPlaying={isMusicPlaying}
+          onOpenMenu={() => setMobileMenuOpen(true)}
+          onOpenMusic={() => setIsMusicOpen((prev) => !prev)}
+          onNavigate={navigateTo}
+          onSwitchUser={handleSwitchUser}
+        />
+
+        {firestoreError && (
+          <div className="max-w-6xl mx-auto w-full px-4 sm:px-6 pt-4">
+            <div
+              role="alert"
+              className="p-3.5 rounded-xl border text-xs font-medium"
+              style={{
+                backgroundColor: 'var(--err-bg)',
+                color: 'var(--err-ink)',
+                borderColor: 'var(--err-border)',
+              }}
+            >
+              Gangguan koneksi database: {firestoreError}
+            </div>
           </div>
-        </div>
-      )}
-
-      <main className="flex-1">
-        {view === 'welcome' && (
-          <WelcomeScreen
-            initialName={userName}
-            onStart={handleStartUser}
-            onOpenLeaderboard={() => setView('leaderboard')}
-          />
         )}
 
-        {view === 'subjects' && (
-          <SubjectSelectScreen
-            userName={userName}
-            isAdmin={adminMode}
-            attempts={attempts}
-            onSelectSubject={handleStartQuiz}
-            onOpenLeaderboard={() => setView('leaderboard')}
-            onOpenAdmin={adminMode ? () => setView('admin') : undefined}
-          />
-        )}
+        <main className="flex-1">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={transitionKey}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+            >
+              {view === 'welcome' && (
+                <WelcomeScreen
+                  initialName={userName}
+                  onStart={handleStartUser}
+                  onOpenLeaderboard={() => navigateTo('leaderboard')}
+                />
+              )}
 
-        {view === 'quiz' && (
-          <QuizScreen
-            subjectId={activeSubjectId}
-            questions={sessionQuestions}
-            isAdmin={adminMode}
-            onComplete={handleQuizComplete}
-            onExit={() => setView('subjects')}
-          />
-        )}
+              {view === 'subjects' && (
+                <SubjectSelectScreen
+                  userName={userName}
+                  isAdmin={adminMode}
+                  attempts={attempts}
+                  localProgress={localProgress}
+                  onOpenSubjectPage={handleOpenSubjectPage}
+                  onQuickStartQuiz={handleStartQuiz}
+                  onOpenLeaderboard={() => navigateTo('leaderboard')}
+                  onOpenAdmin={adminMode ? () => navigateTo('admin') : undefined}
+                />
+              )}
 
-        {view === 'result' && (
-          <ResultScreen
-            studentName={userName}
-            isAdmin={adminMode}
-            subjectId={activeSubjectId}
-            answers={sessionAnswers}
-            durationSeconds={sessionDuration}
-            saveStatus={saveStatus}
-            saveError={saveError}
-            onRetry={() => handleStartQuiz(activeSubjectId)}
-            onChooseSubject={() => setView('subjects')}
-            onOpenLeaderboard={() => setView('leaderboard')}
-          />
-        )}
+              {view === 'subject' && (
+                <SubjectDetailScreen
+                  subjectId={activeSubjectId}
+                  progress={localProgress[activeSubjectId]}
+                  attempts={attempts}
+                  onStartQuiz={handleStartQuiz}
+                  onBack={() => navigateTo('subjects')}
+                  onOpenLeaderboard={(subjId) => {
+                    setActiveSubjectId(subjId);
+                    navigateTo('leaderboard');
+                  }}
+                />
+              )}
 
-        {view === 'leaderboard' && (
-          <LeaderboardScreen
-            attempts={attempts}
-            loading={attemptsLoading}
-            initialSubjectId={activeSubjectId}
-            hasUserName={Boolean(userName)}
-            onBack={() => setView(userName ? (adminMode ? 'admin' : 'subjects') : 'welcome')}
-          />
-        )}
+              {view === 'quiz' && (
+                <QuizScreen
+                  subjectId={activeSubjectId}
+                  questions={sessionQuestions}
+                  isAdmin={adminMode}
+                  onComplete={handleQuizComplete}
+                  onExit={() => navigateTo('subject')}
+                />
+              )}
 
-        {view === 'admin' && adminMode && (
-          <AdminDashboard
-            attempts={attempts}
-            loading={attemptsLoading}
-            onTryQuiz={() => setView('subjects')}
-          />
-        )}
-      </main>
+              {view === 'result' && (
+                <ResultScreen
+                  studentName={userName}
+                  isAdmin={adminMode}
+                  subjectId={activeSubjectId}
+                  answers={sessionAnswers}
+                  durationSeconds={sessionDuration}
+                  saveStatus={saveStatus}
+                  saveError={saveError}
+                  onRetry={() => handleStartQuiz(activeSubjectId, activeQuizMode)}
+                  onOpenSubject={() => navigateTo('subject')}
+                  onChooseSubject={() => navigateTo('subjects')}
+                  onOpenLeaderboard={() => navigateTo('leaderboard')}
+                />
+              )}
+
+              {view === 'leaderboard' && (
+                <LeaderboardScreen
+                  attempts={attempts}
+                  loading={attemptsLoading}
+                  initialSubjectId={activeSubjectId}
+                  hasUserName={Boolean(userName)}
+                  onBack={() =>
+                    navigateTo(userName ? (adminMode ? 'admin' : 'subjects') : 'welcome')
+                  }
+                />
+              )}
+
+              {view === 'admin' && adminMode && (
+                <AdminDashboard
+                  attempts={attempts}
+                  loading={attemptsLoading}
+                  onTryQuiz={() => navigateTo('subjects')}
+                />
+              )}
+            </motion.div>
+          </AnimatePresence>
+        </main>
+
+        <footer
+          className={`mt-10 border-t border-white/[0.08] pt-5 px-4 sm:px-6 ${
+            hasMusicTrack && !isMusicOpen ? 'pb-24 sm:pb-24' : 'pb-6'
+          }`}
+        >
+          <div
+            className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs"
+            style={{ color: 'var(--ink-dim)' }}
+          >
+            <span className="font-display font-semibold text-white/80">
+              Latihan ASAS Kelas 7
+            </span>
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
+              <span>Bahasa Inggris · Akidah Akhlak · Seni Budaya · Seni Rupa</span>
+              {currentTrackTitle && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <button
+                    type="button"
+                    onClick={() => setIsMusicOpen(true)}
+                    className="font-medium text-white/85 hover:underline underline-offset-4 cursor-pointer truncate max-w-[220px]"
+                  >
+                    {isMusicPlaying ? `Memutar: ${currentTrackTitle}` : `Musik: ${currentTrackTitle}`}
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        </footer>
+      </div>
 
       <MusicPlayer
         isOpen={isMusicOpen}
@@ -282,36 +377,6 @@ export function AppContent() {
         onClose={() => setIsMusicOpen(false)}
         onPlayingChange={handleMusicPlayingChange}
       />
-
-      <footer
-        className={`mt-12 border-t-[2.5px] pt-5 px-4 sm:px-6 ${
-          hasMusicTrack && !isMusicOpen ? 'pb-24 sm:pb-24' : 'pb-5'
-        }`}
-        style={{
-          borderColor: 'var(--border-ink)',
-          backgroundColor: 'var(--glass-header)',
-        }}
-      >
-        <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
-          <span className="font-bold font-academy text-sm">Latihan ASAS Kelas 7</span>
-          <div className="flex flex-wrap items-center justify-center gap-3" style={{ color: 'var(--ink-muted)' }}>
-            <span>Fiqih · IPA · Peringkat Real-Time</span>
-            {currentTrackTitle && (
-              <>
-                <span aria-hidden="true">·</span>
-                <button
-                  type="button"
-                  onClick={() => setIsMusicOpen(true)}
-                  className="font-bold underline underline-offset-4 hover:opacity-80 cursor-pointer truncate max-w-[220px]"
-                  style={{ color: 'var(--ink)' }}
-                >
-                  {isMusicPlaying ? `Memutar: ${currentTrackTitle}` : `Musik: ${currentTrackTitle}`}
-                </button>
-              </>
-            )}
-          </div>
-        </div>
-      </footer>
     </div>
   );
 }

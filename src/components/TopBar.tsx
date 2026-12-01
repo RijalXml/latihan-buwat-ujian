@@ -1,16 +1,16 @@
 import React from 'react';
-import { LogOut, Moon, Music, Sun } from 'lucide-react';
-
-export type AppView = 'welcome' | 'subjects' | 'quiz' | 'result' | 'leaderboard' | 'admin';
-export type ThemeMode = 'dark' | 'light';
+import { LogOut, Menu, Music } from 'lucide-react';
+import { SUBJECTS } from '../data/subjects';
+import { SubjectId } from '../types/quiz';
+import { AppView } from './Sidebar';
 
 interface TopBarProps {
   currentView: AppView;
+  activeSubjectId: SubjectId;
   userName: string;
   isAdmin: boolean;
-  theme: ThemeMode;
   isMusicPlaying: boolean;
-  onToggleTheme: () => void;
+  onOpenMenu: () => void;
   onOpenMusic: () => void;
   onNavigate: (view: AppView) => void;
   onSwitchUser: () => void;
@@ -18,118 +18,88 @@ interface TopBarProps {
 
 export const TopBar: React.FC<TopBarProps> = ({
   currentView,
+  activeSubjectId,
   userName,
   isAdmin,
-  theme,
   isMusicPlaying,
-  onToggleTheme,
+  onOpenMenu,
   onOpenMusic,
   onNavigate,
   onSwitchUser,
 }) => {
   const isQuizActive = currentView === 'quiz';
+  const activeSubject = SUBJECTS.find((s) => s.id === activeSubjectId);
+
+  const viewTitle = (() => {
+    switch (currentView) {
+      case 'welcome':
+        return 'Selamat Datang';
+      case 'subjects':
+        return 'Dashboard Mata Pelajaran';
+      case 'subject':
+        return activeSubject?.name ?? 'Detail Mapel';
+      case 'quiz':
+        return `Latihan · ${activeSubject?.shortName ?? ''}`;
+      case 'result':
+        return `Hasil Latihan · ${activeSubject?.shortName ?? ''}`;
+      case 'leaderboard':
+        return 'Papan Peringkat';
+      case 'admin':
+        return 'Panel Admin';
+    }
+  })();
 
   return (
-    <header className="glass-header sticky top-0 z-40">
-      <div className="max-w-5xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-6">
-        {/* Zone 1: Brand Title */}
-        <button
-          type="button"
-          onClick={() => {
-            if (!isQuizActive) {
-              onNavigate(userName ? (isAdmin ? 'admin' : 'subjects') : 'welcome');
-            }
-          }}
-          className="font-academy text-base sm:text-xl font-bold tracking-tight whitespace-nowrap shrink-0 text-left hover:opacity-80 transition-opacity cursor-pointer"
-        >
-          Latihan ASAS 7
-        </button>
+    <header className="saas-header sticky top-0 z-30">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+        {/* Left: Mobile Drawer Trigger + Context Title */}
+        <div className="flex items-center gap-3 min-w-0">
+          <button
+            type="button"
+            onClick={onOpenMenu}
+            aria-label="Buka menu navigasi"
+            className="lg:hidden saas-btn saas-btn-ghost p-2 shrink-0"
+          >
+            <Menu className="w-4 h-4" aria-hidden="true" />
+          </button>
 
-        {/* Zone 2: Clean Single-Line Nav Links */}
-        <nav
-          aria-label="Navigasi utama"
-          className="flex items-center gap-3 sm:gap-5 text-xs sm:text-sm font-semibold"
-        >
-          {userName && !isQuizActive && (
+          <div className="min-w-0">
+            <p className="text-xs sm:text-sm font-semibold text-white truncate">{viewTitle}</p>
+          </div>
+        </div>
+
+        {/* Right: Quick Nav (on md) + Music + User Action */}
+        <div className="flex items-center gap-2 shrink-0">
+          {!isQuizActive && userName && currentView !== 'subjects' && (
             <button
               type="button"
               onClick={() => onNavigate('subjects')}
-              className={`whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors cursor-pointer ${
-                currentView === 'subjects'
-                  ? 'border-[var(--accent-brass)] text-[var(--accent-brass)]'
-                  : 'border-transparent hover:border-current'
-              }`}
+              className="hidden sm:inline-flex saas-btn saas-btn-ghost px-3 py-1.5 text-xs font-medium whitespace-nowrap"
             >
-              Mapel
+              Dashboard
             </button>
           )}
-          {!isQuizActive && (
-            <button
-              type="button"
-              onClick={() => onNavigate('leaderboard')}
-              className={`whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors cursor-pointer ${
-                currentView === 'leaderboard'
-                  ? 'border-[var(--accent-brass)] text-[var(--accent-brass)]'
-                  : 'border-transparent hover:border-current'
-              }`}
-            >
-              Peringkat
-            </button>
-          )}
-          {isAdmin && !isQuizActive && (
-            <button
-              type="button"
-              onClick={() => onNavigate('admin')}
-              className={`whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors cursor-pointer ${
-                currentView === 'admin'
-                  ? 'border-[var(--accent-crimson)] text-[var(--accent-crimson)]'
-                  : 'border-transparent hover:border-current'
-              }`}
-            >
-              Admin
-            </button>
-          )}
-        </nav>
 
-        {/* Zone 3: Music + Theme Toggle + User Action */}
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button
             type="button"
             onClick={onOpenMusic}
-            aria-label="Buka pemutar musik"
-            title="Cari & Putar Musik"
-            className="nb-btn px-2.5 sm:px-3 py-2 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
-            style={{
-              backgroundColor: isMusicPlaying ? 'var(--accent-navy)' : 'var(--glass-subtle)',
-              color: isMusicPlaying ? 'var(--accent-navy-ink)' : 'var(--ink)',
-            }}
+            aria-label="Buka atau tutup pemutar musik"
+            className="saas-btn px-3 py-1.5 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap"
+            style={
+              isMusicPlaying
+                ? {
+                    backgroundColor: 'var(--accent-primary-soft)',
+                    borderColor: 'var(--accent-primary-border)',
+                    color: '#a5b4fc',
+                  }
+                : {
+                    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+                    color: 'var(--ink)',
+                  }
+            }
           >
-            <Music className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span className="hidden sm:inline">{isMusicPlaying ? 'Musik On' : 'Musik'}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onToggleTheme}
-            aria-label={theme === 'dark' ? 'Ubah ke Mode Terang' : 'Ubah ke Mode Gelap'}
-            title={theme === 'dark' ? 'Mode Terang' : 'Mode Gelap'}
-            className="nb-btn px-2.5 sm:px-3 py-2 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
-            style={{
-              backgroundColor: 'var(--glass-subtle)',
-              color: 'var(--ink)',
-            }}
-          >
-            {theme === 'dark' ? (
-              <>
-                <Sun className="w-4 h-4 shrink-0" style={{ color: 'var(--accent-brass)' }} aria-hidden="true" />
-                <span className="hidden md:inline">Light</span>
-              </>
-            ) : (
-              <>
-                <Moon className="w-4 h-4 shrink-0" style={{ color: 'var(--accent-navy)' }} aria-hidden="true" />
-                <span className="hidden md:inline">Dark</span>
-              </>
-            )}
+            <Music className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span className="hidden sm:inline">{isMusicPlaying ? 'Memutar' : 'Musik'}</span>
           </button>
 
           {userName ? (
@@ -137,27 +107,21 @@ export const TopBar: React.FC<TopBarProps> = ({
               type="button"
               onClick={onSwitchUser}
               disabled={isQuizActive}
-              title={isQuizActive ? 'Selesaikan atau keluar dari kuis terlebih dahulu' : 'Ganti nama peserta'}
-              className="nb-btn px-2.5 sm:px-3 py-2 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
-              style={{
-                backgroundColor: isAdmin ? 'var(--accent-crimson)' : 'var(--accent-brass)',
-                color: isAdmin ? 'var(--accent-crimson-ink)' : 'var(--accent-brass-ink)',
-              }}
+              title={
+                isQuizActive
+                  ? 'Selesaikan atau keluar dari kuis terlebih dahulu'
+                  : 'Ganti nama peserta'
+              }
+              className="lg:hidden saas-btn saas-btn-ghost px-2.5 py-1.5 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap"
             >
-              <span className="max-w-[68px] sm:max-w-[120px] truncate">
-                {isAdmin ? 'RIJAL' : userName}
-              </span>
+              <span className="max-w-[76px] truncate">{isAdmin ? 'RIJAL' : userName}</span>
               <LogOut className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             </button>
           ) : (
             <button
               type="button"
               onClick={() => onNavigate('welcome')}
-              className="nb-btn px-3 py-2 text-xs font-bold whitespace-nowrap shrink-0"
-              style={{
-                backgroundColor: 'var(--accent-navy)',
-                color: 'var(--accent-navy-ink)',
-              }}
+              className="saas-btn saas-btn-primary px-3 py-1.5 text-xs font-semibold whitespace-nowrap"
             >
               Masuk
             </button>
